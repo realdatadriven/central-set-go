@@ -95,6 +95,12 @@ func (app *application) handleCRUDAPI(w http.ResponseWriter, r *http.Request) {
 	crud := app.crud_api(w, r)
 	ui := r.URL.Query().Get("ui")
 	page := r.URL.Query().Get("page")
+	if r.Header.Get("HX-Request") == "true" && ui == "rdd-cloud" && page == "dashboard" &&
+		(r.Method == http.MethodPut || r.Method == http.MethodPatch) {
+		if success, ok := crud["success"].(bool); ok && success {
+			w.Header().Set("HX-Trigger", "dashboard-refresh")
+		}
+	}
 	contentType := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.Contains(contentType, "application/json") {
 		if err := response.JSON(w, http.StatusOK, crud); err != nil {

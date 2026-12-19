@@ -333,9 +333,16 @@ func (app *application) HandleService(params Dict, action string) Dict {
 	}
 	app.BroadCastChange(bdc)
 	//fmt.Println("BOADCASTED:", bdc)
+	resultData := Dict{}
+	if action == "status" {
+		resultData["server_status"] = _data["server_status"]
+	} else if action == "logs" {
+		resultData["server_logs"] = _data["server_logs"]
+	}
 	return Dict{
 		"success": true,
 		"msg":     "Action completed successfully",
+		"data":    resultData,
 	}
 }
 

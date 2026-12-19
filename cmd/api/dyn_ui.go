@@ -254,7 +254,9 @@ func (app *application) serve_ui_page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("%v", res["msg"]), http.StatusNotFound)
 		return
 	}
-	if secs := app.toInt(res["cache_seconds"]); secs > 0 {
+	if page, ok := res["page"].(Dict); ok && app.toBool(page["login_required"]) {
+		w.Header().Set("Cache-Control", "private, no-store")
+	} else if secs := app.toInt(res["cache_seconds"]); secs > 0 {
 		w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", secs))
 	}
 	w.Header().Set("Content-Type", res["content_type"].(string))
@@ -1415,7 +1417,7 @@ func (app *application) handleSaaS(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ui := r.URL.Query().Get("ui")
 	page := r.URL.Query().Get("page")
-	_, err := app.getUser(r)
+	user, err := app.getUser(r)
 	if err != nil {
 		if ui != "" {
 			if r.Header.Get("HX-Request") == "true" {
@@ -1427,20 +1429,26 @@ func (app *application) handleSaaS(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	data := Dict{
+		"db":              "SAAS",
+		"ui_slug":         ui,
+		"id":              id,
+		"subscription_id": id,
+		"action":          action,
+		"table":           "subscription",
+		"data":            Dict{"subscription_id": id},
+	}
+	location := app.getLocationFromRequest(r, Dict{})
 	params := Dict{
 		"lang": getLang(r),
-		"data": Dict{
-			"db":              env.GetString("UIDB", "UI"),
-			"ui_slug":         ui,
-			"id":              id,
-			"subscription_id": id,
-			"action":          action,
-		},
+		"user": user,
+		"data": data,
 	}
 	params["host"] = getHost(r)
 	params["path"] = r.URL.Path
 	params["ip"] = ClientIP(r)
-	params["loc"] = app.getLocationFromRequest(r, Dict{})
+	params["loc"] = location
+	params["location"] = location
 	res := Dict{}
 	switch action {
 	case "deploy", "upgrade", "downgrade", "cancel":
@@ -1449,6 +1457,11 @@ func (app *application) handleSaaS(w http.ResponseWriter, r *http.Request) {
 		res = app.HandleService(params, action)
 	default:
 		res = Dict{"success": false, "msg": fmt.Sprintf("Unknown action %q", action)}
+	}
+	if r.Header.Get("HX-Request") == "true" && (action == "start" || action == "stop" || action == "restart") {
+		if success, ok := res["success"].(bool); ok && success {
+			w.Header().Set("HX-Trigger", "dashboard-refresh")
+		}
 	}
 	sql := `select p.* 
 	from ui_page p

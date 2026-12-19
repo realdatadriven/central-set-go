@@ -570,7 +570,34 @@ data:
   page_title: Your Instances - RealDataDriven Cloud
   meta_description: Manage your Central-Set-Go demo and service instances.
   page_template: FileContent(ui/saas-v2/dashboard.html)
-  cache_seconds: 60
+  response_tmpl: |
+    {{- if kindIs "slice" .data -}}
+      {{- if gt (len .data) 0 -}}
+        {{- range .data -}}
+    <dl class="grid gap-3 rounded-xl border border-base-300 bg-base-100 p-4 text-sm sm:grid-cols-2">
+      <div><dt class="text-base-content/50">Instance</dt><dd class="font-semibold">{{.subscription}}</dd></div>
+      <div><dt class="text-base-content/50">Tenant</dt><dd class="font-semibold">{{.tenant_id}}</dd></div>
+      <div><dt class="text-base-content/50">Product plan</dt><dd class="font-semibold">{{.plan_id}}</dd></div>
+      <div><dt class="text-base-content/50">Status</dt><dd class="font-semibold">{{.status}}</dd></div>
+      <div><dt class="text-base-content/50">Deployed</dt><dd class="font-semibold">{{.deployed}}</dd></div>
+      {{if .tf_public_dns}}<div><dt class="text-base-content/50">Public DNS</dt><dd class="break-all font-semibold">{{.tf_public_dns}}</dd></div>{{end}}
+      {{if .tf_public_ip}}<div><dt class="text-base-content/50">Public IP</dt><dd class="font-semibold">{{.tf_public_ip}}</dd></div>{{end}}
+      {{if .server_status}}<div class="sm:col-span-2"><dt class="text-base-content/50">Latest service status</dt><dd><pre class="mt-1 whitespace-pre-wrap rounded-lg bg-base-200 p-3">{{.server_status}}</pre></dd></div>{{end}}
+      {{if .tf_err_msg}}<div class="sm:col-span-2"><dt class="text-base-content/50">Deployment message</dt><dd class="mt-1 text-warning">{{.tf_err_msg}}</dd></div>{{end}}
+    </dl>
+        {{- end -}}
+      {{- else -}}
+    <div role="alert" class="alert alert-warning">No subscription details were found.</div>
+      {{- end -}}
+    {{- else -}}
+    <div role="alert" class="alert {{if .success}}alert-success{{else}}alert-error{{end}}"><span>{{default "Request completed." .msg}}</span></div>
+    {{with .data}}
+      {{if .server_status}}<pre class="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-base-300 bg-base-200 p-4 text-xs">{{.server_status}}</pre>{{end}}
+      {{if .server_logs}}<pre class="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-base-300 bg-base-200 p-4 text-xs">{{.server_logs}}</pre>{{end}}
+    {{end}}
+    {{- end -}}
+  cache_seconds: 0
+  login_required: true
   default_page: false
   active: true
 ```
