@@ -280,6 +280,20 @@ data:
   active: true
 ```
 
+## UI_RDD_CLOUD
+```yaml
+table: ui
+description: Add the RealDataDriven C7 Cloud UI as a separate website
+cond: 'WHERE ui_slug = :ui_slug AND excluded = false'
+data:
+  ui_id: 5
+  ui_slug: rdd-cloud
+  ui_name: RealDataDriven Cloud
+  ui_desc: C7 Dynamic UI SaaS and data engineering consulting, using the DaisyUI and HTMX design
+  default_locale: en
+  active: true
+```
+
 ## UI_PARTIAL_HEADER
 ```yaml
 table: ui_partial
@@ -519,6 +533,173 @@ data:
   page_title: Two Factor - RealDataDriven
   meta_description: Two Factor to your RealDataDriven account
   page_template: FileContent(ui/auth/design-2-two-factor-code.html)
+  response_tmpl: |
+      <div role="alert"
+          class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+          <span>{{ .msg }}</span>
+      </div>
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_HOME_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud landing page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: home
+  page_title: RealDataDriven Cloud - Data Engineering Consulting
+  meta_description: Configuration-driven ETLX data pipelines and Central Set (C7) data apps, with governance, observability, automation, APIs, Arrow Flight and consulting.
+  page_template: FileContent(ui/saas-v2/landing.html)
+  cache_seconds: 60
+  default_page: true
+  active: true
+```
+
+## UI_PAGE_DASH_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud dashboard
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: dashboard
+  page_title: Your Instances - RealDataDriven Cloud
+  meta_description: Manage your Central-Set-Go demo and service instances.
+  page_template: FileContent(ui/saas-v2/dashboard.html)
+  cache_seconds: 60
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_LOGIN_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud login page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: login
+  page_title: Log in - RealDataDriven Cloud
+  meta_description: Log in to your RealDataDriven Cloud account
+  page_template: FileContent(ui/saas-v2/login.html)
+  response_tmpl: |
+    <div role="alert"
+        class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+        <span>{{ .msg }}</span>
+    </div>
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_SIGNUP_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud signup page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: signup
+  page_title: Sign Up - RealDataDriven Cloud
+  meta_description: Create a RealDataDriven Cloud account
+  page_template: FileContent(ui/saas-v2/signup.html)
+  response_tmpl: |
+    <div role="alert"
+        class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+        <span>{{ .msg }}</span>
+    </div>
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_RESET_PASSWORD_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud password reset page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: reset-password
+  page_title: Reset Password - RealDataDriven Cloud
+  meta_description: Reset your RealDataDriven Cloud account password
+  page_template: FileContent(ui/saas-v2/password-reset.html)
+  response_tmpl: |
+    <div role="alert"
+        class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+        <span>{{ .msg }}</span>
+    </div>
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_RECOVER_PASSWORD_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud password recovery page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: password-recovery
+  page_title: Recover Password - RealDataDriven Cloud
+  meta_description: Recover your RealDataDriven Cloud account password
+  page_template: FileContent(ui/saas-v2/password-recovery.html)
+  response_tmpl: |
+    {{if .success}}
+      <div class="alert alert-soft alert-success mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="size-4">
+          <polyline points="4 11 8 15 16 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></polyline>
+        </svg>
+        <span>Recovery email sent successfully</span>
+      </div>
+    {{else}}
+      <div role="alert"
+          class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+          <span>{{ .msg }}</span>
+      </div>
+    {{end}}
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_ALTER_PASSWORD_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud password change page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: alter-password
+  page_title: Alter Password - RealDataDriven Cloud
+  meta_description: Change your RealDataDriven Cloud account password
+  page_template: FileContent(ui/saas-v2/alter-password.html)
+  response_tmpl: |
+      <div role="alert"
+          class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">
+          <span>{{ .msg }}</span>
+      </div>
+  cache_seconds: 0
+  default_page: false
+  active: true
+```
+
+## UI_PAGE_TWO_FACTOR_CLOUD
+```yaml
+table: ui_page
+description: Add the RealDataDriven Cloud two-factor page
+cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+data:
+  ui_id: 5
+  page_key: two-factor
+  page_title: Two Factor - RealDataDriven Cloud
+  meta_description: Verify your RealDataDriven Cloud account
+  page_template: FileContent(ui/saas-v2/two-factor-code.html)
   response_tmpl: |
       <div role="alert"
           class="alert {{ if .success }}alert-success{{ else }}alert-error{{ end }}">

@@ -57,3 +57,7 @@ litestream.yml
 *.ltx
 ADMIN.db
 database/ADMIN.db
+!ui/
+ui/*
+ui/saas-v2/
+ui/saas-v2/*.html
