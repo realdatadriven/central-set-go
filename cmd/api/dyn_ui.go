@@ -183,12 +183,26 @@ func (app *application) getUser(r *http.Request) (Dict, error) {
 	if os.Getenv("COOKIE_MODE") == "TOKEN" {
 		cookie, err := r.Cookie("session")
 		if err != nil {
-			return nil, err
+			if strings.Contains(err.Error(), "named cookie not present") {
+				token, err2 := app.getToken(r)
+				if err2 != nil {
+					return nil, err
+				}
+				usr, err := app.verifyTokenString(token)
+				if err != nil {
+					return nil, err
+				}
+				usr["token"] = token
+				return usr, err
+			} else {
+				return nil, err
+			}
 		}
 		usr, err := app.verifyTokenString(cookie.Value)
 		if err != nil {
 			return nil, err
 		}
+		// fmt.Println("TOKEN MODE", os.Getenv("COOKIE_MODE"), usr, err)
 		usr["token"] = cookie.Value
 		return usr, err
 	} else {

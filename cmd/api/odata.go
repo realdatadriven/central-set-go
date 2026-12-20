@@ -626,6 +626,7 @@ func (app *application) get_tables(r *http.Request, db string) ([]string, []any,
 	if err == nil {
 		user = userFromSess
 	}
+	//fmt.Println("USER:", userFromSess, err, user)
 	lang := getLang(r)
 	params := Dict{
 		"lang": lang,
@@ -647,6 +648,10 @@ func (app *application) get_tables(r *http.Request, db string) ([]string, []any,
 	// fmt.Println(tables)
 	tbls := make([]string, 0)
 	roles := []any{}
+	// fmt.Printf("ROLES: %T, %v\n", tables["roles"], tables["roles"])
+	if _roles, ok := tables["roles"].([]any); ok {
+		roles = _roles
+	}
 	if _, ok := tables["data"]; ok {
 		tables = tables["data"].(map[string]any)
 		for key, permissions := range tables {
@@ -655,9 +660,6 @@ func (app *application) get_tables(r *http.Request, db string) ([]string, []any,
 				tbls = append(tbls, key)
 			}
 		}
-	}
-	if _roles, ok := tables["roles"].([]any); ok {
-		roles = _roles
 	}
 	if len(tbls) == 0 {
 		// return nil, nil, fmt.Errorf("no tables found for db %s", db)
@@ -704,6 +706,7 @@ func (app *application) odata_api_service_document(w http.ResponseWriter, r *htt
 			println("Error geting the table query:", err.Error(), query, args, queryParams)
 		}
 	}
+	fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -769,6 +772,7 @@ func (app *application) odata_api_service_document_xml(w http.ResponseWriter, r 
 		}
 		fmt.Println(query, args)
 	}
+	fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
@@ -833,6 +837,7 @@ func (app *application) odata_api_metadata(w http.ResponseWriter, r *http.Reques
 			println("Error geting the table query:", err)
 		}
 	}
+	fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
