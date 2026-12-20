@@ -227,6 +227,7 @@ func ExecuteSQLBlocks(blocks []Dict) (Dict, error) {
 	for _, query := range blocks {
 		name := query["key"].(string)
 		sql := query["code"].(string)
+		fmt.Println(sql)
 		if name == "" {
 			// If no name, just execute the SQL without storing the result.
 			_, err := conn.ExecuteQuery(sql, []any{}...)
