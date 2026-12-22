@@ -234,6 +234,8 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("POST /ui/{ui_slug}/alter-pass/", app.ui_alter_pass)
 	mux.HandleFunc("POST /ui/{ui_slug}/alter-password", app.ui_alter_pass)
 	mux.HandleFunc("POST /ui/{ui_slug}/alter-password/", app.ui_alter_pass)
+	mux.HandleFunc("POST /ui/{ui_slug}/contact_me", app.send_mail)
+	mux.HandleFunc("POST /ui/{ui_slug}/contact_me/", app.send_mail)
 	mux.HandleFunc("GET /ui/{ui_slug}/confirm_email", app.handleConfirmEmail)
 	mux.HandleFunc("GET /ui/{ui_slug}/confirm_email/", app.handleConfirmEmail)
 	mux.HandleFunc("GET /ui/{ui_slug}/confirm-email", app.handleConfirmEmail)

@@ -7,7 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	htmltemplate "html/template"
 	"net/http"
+	"net/mail"
 	"os"
 	"regexp"
 	"strings"
@@ -1238,6 +1240,45 @@ func (app *application) ui_reset_pass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, redirect, http.StatusSeeOther)*/
+}
+
+func (app *application) send_mail(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
+	params, ok := app.uiFormParams(w, r)
+	if !ok {
+		return
+	}
+	if !app.ensureUIExists(w, r.PathValue("ui_slug"), params) {
+		return
+	}
+	name := strings.TrimSpace(r.PostForm.Get("name"))
+	email, err := mail.ParseAddress(strings.TrimSpace(r.PostForm.Get("email")))
+	if name == "" || len([]rune(name)) > 200 || err != nil || len(email.Address) > 254 {
+		writeContactResult(w, http.StatusBadRequest, "Please provide a valid name and email address.")
+		return
+	}
+	messageHTML, messageText := sanitizeContactMessage(r.PostForm.Get("message"))
+	if strings.TrimSpace(messageText) == "" || len([]rune(messageText)) > 10000 {
+		writeContactResult(w, http.StatusBadRequest, "Please enter a message of no more than 10,000 characters.")
+		return
+	}
+	if strings.TrimSpace(app.config.notifications.email) == "" || app.mailer == nil {
+		app.logger.Error("contact message could not be sent: email notifications are not configured")
+		writeContactResult(w, http.StatusServiceUnavailable, "We couldn't send your message right now. Please try again later.")
+		return
+	}
+	data := map[string]any{
+		"Name":        name,
+		"Email":       email.Address,
+		"Message":     messageText,
+		"MessageHTML": htmltemplate.HTML(messageHTML),
+	}
+	if err := app.mailer.Send(strings.TrimSpace(app.config.notifications.email), data, "contact-message.tmpl"); err != nil {
+		app.logger.Error("failed to send contact message", "error", err)
+		writeContactResult(w, http.StatusInternalServerError, "We couldn't send your message right now. Please try again later.")
+		return
+	}
+	writeContactResult(w, http.StatusOK, "Thanks for reaching out. Your message has been sent.")
 }
 
 func (app *application) ui_alter_pass(w http.ResponseWriter, r *http.Request) {
