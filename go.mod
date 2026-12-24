@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.3
 	github.com/aws/aws-sdk-go-v2/service/costexplorer v1.78.3
-	github.com/aws/aws-sdk-go-v2/service/ec2 v1.357.0
+	github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
 	github.com/aws/smithy-go v1.32.1
 	github.com/benbjohnson/litestream v0.5.21
@@ -30,7 +30,7 @@ require (
 	github.com/markbates/goth v1.82.0
 	github.com/pascaldekloe/jwt v1.12.1
 	github.com/pkg/sftp v1.13.13
-	github.com/realdatadriven/etlx v1.201.2
+	github.com/realdatadriven/etlx v1.201.3
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/stripe/stripe-go/v84 v84.4.1
 	github.com/tomasen/realip v0.0.0-20180522021738-f0c99a92ddce
@@ -78,7 +78,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.3 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/chromedp/cdproto v0.162.6 // indirect
+	github.com/chromedp/cdproto v0.162.7 // indirect
 	github.com/cncf/xds/go v0.0.0-20261218164300-4d933fe32d2f // indirect
 	github.com/duckdb/duckdb-go-bindings v0.20001.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
