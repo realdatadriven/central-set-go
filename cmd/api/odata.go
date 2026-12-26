@@ -706,7 +706,7 @@ func (app *application) odata_api_service_document(w http.ResponseWriter, r *htt
 			println("Error geting the table query:", err.Error(), query, args, queryParams)
 		}
 	}
-	fmt.Println("QUERY:", roles, query, args)
+	//fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -772,7 +772,7 @@ func (app *application) odata_api_service_document_xml(w http.ResponseWriter, r 
 		}
 		fmt.Println(query, args)
 	}
-	fmt.Println("QUERY:", roles, query, args)
+	//fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
@@ -837,7 +837,7 @@ func (app *application) odata_api_metadata(w http.ResponseWriter, r *http.Reques
 			println("Error geting the table query:", err)
 		}
 	}
-	fmt.Println("QUERY:", roles, query, args)
+	//fmt.Println("QUERY:", roles, query, args)
 	_table_schema, err := app.AdminGetRowsByFilter(query, args)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)

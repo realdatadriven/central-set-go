@@ -307,7 +307,8 @@ func (app *application) CrudRead(params map[string]any, table string, db etlx.DB
 					alias = fmt.Sprintf("%s%d", alias, level)
 					field_sufix = fmt.Sprintf("%d", level)
 				}
-				if referred_table != "" && referred_column != "" && len(_referred_table_schema) > 0 {
+				_, got_fields := _referred_table_schema["fields"].(map[string]any)
+				if referred_table != "" && referred_column != "" && len(_referred_table_schema) > 0 && got_fields {
 					if _, ok := _schema["fields"].(map[string]any)[referred_column.(string)]; !ok {
 						continue
 					}

@@ -1105,6 +1105,66 @@
           },
           "cookies": []
         }
+      },
+      {
+        "id": "1798310430177zq8axzfn44",
+        "timestamp": 1798310430177,
+        "request": {
+          "id": "1783190705616",
+          "name": "LOGIN",
+          "method": "POST",
+          "url": "http://localhost:4444/dyn_api/login/index",
+          "params": [],
+          "headers": [
+            {
+              "key": "Accept",
+              "value": "application/json",
+              "enabled": true
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "raw": "{\n  \"lang\": \"pt\",\n  \"data\": {\n    \"username\": \"root\", \n    \"password\": \"1234\"\n  }\n}"
+          },
+          "auth": {
+            "type": "none"
+          },
+          "inheritAuth": true
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {
+            "access-control-allow-headers": "Content-Type, Authorization, enctype",
+            "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
+            "access-control-allow-origin": "*",
+            "content-encoding": "gzip",
+            "content-length": "781",
+            "content-type": "application/json",
+            "date": "Sat, 26 Dec 2026 18:40:30 GMT",
+            "vary": "Authorization"
+          },
+          "body": "{\n\t\"data\": {\n\t\t\"active\": true,\n\t\t\"alter_pass_nxt_login\": false,\n\t\t\"code_2f_expires_at\": null,\n\t\t\"email_confirmed\": 0,\n\t\t\"enable_2f_auth\": false,\n\t\t\"excluded\": false,\n\t\t\"failed_login_attmpt\": 0,\n\t\t\"first_name\": \"Super\",\n\t\t\"lang_id\": 1,\n\t\t\"last_failed_login\": null,\n\t\t\"last_name\": \"Admin\",\n\t\t\"nxt_code_2f_auth\": \"\",\n\t\t\"role_id\": 1,\n\t\t\"user_id\": 1,\n\t\t\"username\": \"root\"\n\t},\n\t\"expiry\": \"2027-02-24T17:40:30-01:00\",\n\t\"msg\": \"Loged in successfully!\",\n\t\"success\": true,\n\t\"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjQ0NDQiLCJzdWIiOiJ7XCJhY3RpdmVcIjp0cnVlLFwiYWx0ZXJfcGFzc19ueHRfbG9naW5cIjpmYWxzZSxcImNvZGVfMmZfZXhwaXJlc19hdFwiOm51bGwsXCJlbWFpbF9jb25maXJtZWRcIjowLFwiZW5hYmxlXzJmX2F1dGhcIjpmYWxzZSxcImV4Y2x1ZGVkXCI6ZmFsc2UsXCJmYWlsZWRfbG9naW5fYXR0bXB0XCI6MCxcImZpcnN0X25hbWVcIjpcIlN1cGVyXCIsXCJsYW5nX2lkXCI6MSxcImxhc3RfZmFpbGVkX2xvZ2luXCI6bnVsbCxcImxhc3RfbmFtZVwiOlwiQWRtaW5cIixcIm54dF9jb2RlXzJmX2F1dGhcIjpcIlwiLFwicm9sZV9pZFwiOjEsXCJ1c2VyX2lkXCI6MSxcInVzZXJuYW1lXCI6XCJyb290XCJ9IiwiYXVkIjpbImh0dHA6Ly9sb2NhbGhvc3Q6NDQ0NCJdLCJleHAiOjE4MDM0OTQ0MzAuMTU3OTA1MywibmJmIjoxNzk4MzEwNDMwLjE1NzkwNTgsImlhdCI6MTc5ODMxMDQzMC4xNTc5MDUzfQ.62cbTo6ZFoIM79x5bhNLoxUwJwu1Sis7H1GPY0TKdEY\"\n}\n",
+          "time": 481,
+          "size": 1185,
+          "actualRequest": {
+            "method": "POST",
+            "url": "http://localhost:4444/dyn_api/login/index",
+            "headers": {
+              "Accept": "application/json",
+              "Content-Type": "application/json"
+            },
+            "body": "{\n  \"lang\": \"pt\",\n  \"data\": {\n    \"username\": \"root\", \n    \"password\": \"1234\"\n  }\n}",
+            "protocol": "HTTP/1.1",
+            "certificateNames": "System Trust Store"
+          },
+          "cookies": []
+        }
       }
     ],
     "responseContracts": [
@@ -1184,15 +1244,19 @@
             "id": "17948592084870w4le5c00f9",
             "signature": "json:{data:{active:boolean,alter_pass_nxt_login:boolean,code_2f_expires_at:null,email_confirmed:number,enable_2f_auth:boolean,excluded:boolean,failed_login_attmpt:number,first_name:string,lang_id:number,last_failed_login:null,last_name:string,nxt_code_2f_auth:string,role_id:number,user_id:number,username:string},expiry:string,msg:string,success:boolean,token:string}",
             "summary": "{data:{active:boolean,alter_pass_nxt_login:boolean,code_2f_expires_at:null,email_confirmed:number,enable_2f_auth:boolean,excluded:boolean,failed_login_attmpt:number,first_name:string,lang_id:number,la…",
-            "sampleBody": "{\n\t\"data\": {\n\t\t\"active\": true,\n\t\t\"alter_pass_nxt_login\": false,\n\t\t\"code_2f_expires_at\": null,\n\t\t\"email_confirmed\": 0,\n\t\t\"enable_2f_auth\": false,\n\t\t\"excluded\": false,\n\t\t\"failed_login_attmpt\": 0,\n\t\t\"first_name\": \"Super\",\n\t\t\"lang_id\": 1,\n\t\t\"last_failed_login\": null,\n\t\t\"last_name\": \"Admin\",\n\t\t\"nxt_code_2f_auth\": \"\",\n\t\t\"role_id\": 1,\n\t\t\"user_id\": 1,\n\t\t\"username\": \"root\"\n\t},\n\t\"expiry\": \"2027-01-15T19:00:05-01:00\",\n\t\"msg\": \"Loged in successfully!\",\n\t\"success\": true,\n\t\"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJpc…",
+            "sampleBody": "{\n\t\"data\": {\n\t\t\"active\": true,\n\t\t\"alter_pass_nxt_login\": false,\n\t\t\"code_2f_expires_at\": null,\n\t\t\"email_confirmed\": 0,\n\t\t\"enable_2f_auth\": false,\n\t\t\"excluded\": false,\n\t\t\"failed_login_attmpt\": 0,\n\t\t\"first_name\": \"Super\",\n\t\t\"lang_id\": 1,\n\t\t\"last_failed_login\": null,\n\t\t\"last_name\": \"Admin\",\n\t\t\"nxt_code_2f_auth\": \"\",\n\t\t\"role_id\": 1,\n\t\t\"user_id\": 1,\n\t\t\"username\": \"root\"\n\t},\n\t\"expiry\": \"2027-02-24T17:40:30-01:00\",\n\t\"msg\": \"Loged in successfully!\",\n\t\"success\": true,\n\t\"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJpc…",
             "contentType": "application/json",
             "firstSeen": 1794859205725,
-            "lastSeen": 1794859205725,
-            "occurrences": 1,
+            "lastSeen": 1798310430177,
+            "occurrences": 2,
             "history": [
               {
                 "timestamp": 1794859205725,
                 "recordId": "1794859205725ojdfmalbf3q"
+              },
+              {
+                "timestamp": 1798310430177,
+                "recordId": "1798310430177zq8axzfn44"
               }
             ]
           }
@@ -5935,19 +5999,8 @@
       "id": "f54e16a1-f8df-4166-b035-cd57382aab73",
       "name": "ODATA ROOT",
       "method": "GET",
-      "url": "{{base_url}}/odata/admin",
-      "params": [
-        {
-          "key": "$filter",
-          "value": "app_id eq 3",
-          "enabled": true
-        },
-        {
-          "key": "$schema",
-          "value": "true",
-          "enabled": true
-        }
-      ],
+      "url": "{{base_url}}/odata/finance",
+      "params": [],
       "headers": [
         {
           "key": "Accept",
@@ -5973,7 +6026,74 @@
       },
       "inheritAuth": true
     },
-    "records": [],
+    "records": [
+      {
+        "id": "17983105815879h216tkgnj6",
+        "timestamp": 1798310581588,
+        "request": {
+          "id": "f54e16a1-f8df-4166-b035-cd57382aab73",
+          "name": "ODATA ROOT",
+          "method": "GET",
+          "url": "{{base_url}}/odata/finance",
+          "params": [],
+          "headers": [
+            {
+              "key": "Accept",
+              "value": "application/json",
+              "enabled": true
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "auth": {
+            "type": "none"
+          },
+          "inheritAuth": true
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {
+            "access-control-allow-headers": "Content-Type, Authorization, enctype",
+            "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
+            "access-control-allow-origin": "*",
+            "content-encoding": "gzip",
+            "content-length": "226",
+            "content-type": "application/json;odata.metadata=minimal; charset=utf-8",
+            "date": "Sat, 26 Dec 2026 18:43:01 GMT",
+            "odata-version": "4.0",
+            "vary": "Authorization"
+          },
+          "body": "{\"@odata.context\":\"http://localhost:4444/odata/finance/$metadata\",\"value\":[{\"name\":\"transactions\",\"kind\":\"EntitySet\",\"url\":\"transactions\"},{\"name\":\"transaction_lines\",\"kind\":\"EntitySet\",\"url\":\"transaction_lines\"},{\"name\":\"transaction_voids\",\"kind\":\"EntitySet\",\"url\":\"transaction_voids\"},{\"name\":\"budgets\",\"kind\":\"EntitySet\",\"url\":\"budgets\"},{\"name\":\"budget_items\",\"kind\":\"EntitySet\",\"url\":\"budget_items\"},{\"name\":\"savings_goals\",\"kind\":\"EntitySet\",\"url\":\"savings_goals\"},{\"name\":\"goal_contributions\",\"kind\":\"EntitySet\",\"url\":\"goal_contributions\"},{\"name\":\"accounts\",\"kind\":\"EntitySet\",\"url\":\"accounts\"},{\"name\":\"income_sources\",\"kind\":\"EntitySet\",\"url\":\"income_sources\"}]}",
+          "time": 56,
+          "size": 672,
+          "actualRequest": {
+            "method": "GET",
+            "url": "http://127.0.0.1:4444/odata/finance",
+            "headers": {
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+              "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjQ0NDQiLCJzdWIiOiJ7XCJhY3RpdmVcIjp0cnVlLFwiYWx0ZXJfcGFzc19ueHRfbG9naW5cIjpmYWxzZSxcImNvZGVfMmZfZXhwaXJlc19hdFwiOm51bGwsXCJlbWFpbF9jb25maXJtZWRcIjowLFwiZW5hYmxlXzJmX2F1dGhcIjpmYWxzZSxcImV4Y2x1ZGVkXCI6ZmFsc2UsXCJmYWlsZWRfbG9naW5fYXR0bXB0XCI6MCxcImZpcnN0X25hbWVcIjpcIlN1cGVyXCIsXCJsYW5nX2lkXCI6MSxcImxhc3RfZmFpbGVkX2xvZ2luXCI6bnVsbCxcImxhc3RfbmFtZVwiOlwiQWRtaW5cIixcIm54dF9jb2RlXzJmX2F1dGhcIjpcIlwiLFwicm9sZV9pZFwiOjEsXCJ1c2VyX2lkXCI6MSxcInVzZXJuYW1lXCI6XCJyb290XCJ9IiwiYXVkIjpbImh0dHA6Ly9sb2NhbGhvc3Q6NDQ0NCJdLCJleHAiOjE4MDM0OTQ0MzAuMTU3OTA1MywibmJmIjoxNzk4MzEwNDMwLjE1NzkwNTgsImlhdCI6MTc5ODMxMDQzMC4xNTc5MDUzfQ.62cbTo6ZFoIM79x5bhNLoxUwJwu1Sis7H1GPY0TKdEY"
+            },
+            "body": null,
+            "protocol": "HTTP/1.1",
+            "certificateNames": "System Trust Store"
+          },
+          "cookies": []
+        }
+      }
+    ],
     "responseContracts": []
   }
 ]

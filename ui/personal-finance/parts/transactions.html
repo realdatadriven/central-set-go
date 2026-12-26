@@ -1,0 +1,205 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql transactions_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total
+FROM finance.transactions AS t
+LEFT JOIN finance.accounts AS a ON a.account_id = t.account_id
+LEFT JOIN finance.accounts AS d ON d.account_id = t.destination_account_id
+LEFT JOIN finance.categories AS c ON c.category_id = t.category_id
+WHERE COALESCE(t.excluded, false) = false
+{{if ne $search ""}}AND (
+  lower(COALESCE(t.description, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(t.transaction_type, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(a.account_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(d.account_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(c.category_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+){{end}};
+```
+
+```sql transactions
+{{- $limit := "25" -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}
+{{- $offset := "0" -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT t.transaction_id, t.transaction_date, t.created_at, t.transaction_type,
+       t.description, t.amount, t.account_id, t.destination_account_id,
+       t.category_id, t.income_source_id, t.status,
+       a.account_name AS account_name,
+       d.account_name AS destination_account_name,
+       c.category_name AS category_name,
+       i.source_name AS income_source_name
+FROM finance.transactions AS t
+LEFT JOIN finance.accounts AS a ON a.account_id = t.account_id
+LEFT JOIN finance.accounts AS d ON d.account_id = t.destination_account_id
+LEFT JOIN finance.categories AS c ON c.category_id = t.category_id
+LEFT JOIN finance.income_sources AS i ON i.income_source_id = t.income_source_id
+WHERE COALESCE(t.excluded, false) = false
+{{if ne $search ""}}AND (
+  lower(COALESCE(t.description, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(t.transaction_type, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(a.account_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(d.account_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+  OR lower(COALESCE(c.category_name, '')) LIKE '%' || lower('{{ $search }}') || '%'
+){{end}}
+ORDER BY t.created_at DESC, t.transaction_id DESC
+LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+```sql accounts
+SELECT account_id, account_name, active 
+FROM finance.accounts
+WHERE COALESCE(excluded, false) = false 
+ORDER BY account_name;
+```
+
+```sql categories
+SELECT category_id, category_name, category_type, active 
+FROM finance.categories
+WHERE COALESCE(excluded, false) = false 
+ORDER BY category_name;
+```
+
+```sql income_sources
+SELECT income_source_id, source_name, active 
+FROM finance.income_sources
+WHERE COALESCE(excluded, false) = false 
+ORDER BY source_name;
+```
+
+<div id="finance-transactions">
+<section class="space-y-5" aria-labelledby="transactions-heading">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wide text-primary">Activity</p>
+      <h2 id="transactions-heading" class="mt-1 text-2xl font-bold">Transactions</h2>
+      <p class="mt-1 text-sm text-base-content/60">Search, review, and manage income, expenses, and transfers.</p>
+    </div>
+    <span class="badge badge-outline">CVE</span>
+  </div>
+
+  <div id="transactions-feedback" aria-live="polite"></div>
+{{.queries | toJson}}
+  {{if not (kindIs "slice" .queries.accounts)}}<div class="alert alert-error" role="alert"><span>Accounts could not be loaded. {{.queries.accounts | toJson}}</span></div>{{end}}
+  {{if not (kindIs "slice" .queries.transactions)}}<div class="alert alert-error" role="alert"><span>Transactions could not be loaded. {{.queries.transactions}}</span></div>{{end}}
+  {{if not (kindIs "slice" .queries.transactions_count)}}<div class="alert alert-error" role="alert"><span>The transaction count could not be loaded. {{.queries.transactions_count}}</span></div>{{end}}
+  {{if not (kindIs "slice" .queries.categories)}}<div class="alert alert-warning" role="alert"><span>Categories could not be loaded. {{.queries.categories}}</span></div>{{end}}
+  {{if not (kindIs "slice" .queries.income_sources)}}<div class="alert alert-warning" role="alert"><span>Income sources could not be loaded. {{.queries.income_sources}}</span></div>{{end}}
+
+  <div class="grid gap-3 md:grid-cols-2">
+    <details class="collapse-arrow collapse border border-base-300 bg-base-100">
+      <summary class="collapse-title font-semibold">Add income or expense</summary>
+      <div class="collapse-content">
+        <form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/transactions" hx-target="#transactions-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('transactions-search').requestSubmit()">
+          <label class="form-control"><span class="label-text mb-1">Date</span><input class="input input-bordered" type="date" name="transaction_date" required></label>
+          <label class="form-control"><span class="label-text mb-1">Type</span><select class="select select-bordered" name="transaction_type"><option value="income">Income</option><option value="expense">Expense</option></select></label>
+          <label class="form-control sm:col-span-2"><span class="label-text mb-1">Description</span><input class="input input-bordered" name="description" required></label>
+          <label class="form-control"><span class="label-text mb-1">Amount (CVE)</span><input class="input input-bordered" name="amount" type="number" min="1" step="1" required></label>
+          <label class="form-control"><span class="label-text mb-1">Account</span><select class="select select-bordered" name="account_id" required><option value="">Choose account</option>{{if kindIs "slice" .queries.accounts}}{{range .queries.accounts}}<option value="{{.account_id}}">{{.account_name}}</option>{{end}}{{end}}</select></label>
+          <label class="form-control"><span class="label-text mb-1">Category</span><select class="select select-bordered" name="category_id"><option value="">No category</option>{{if kindIs "slice" .queries.categories}}{{range .queries.categories}}<option value="{{.category_id}}">{{.category_name}}</option>{{end}}{{end}}</select></label>
+          <label class="form-control"><span class="label-text mb-1">Income source</span><select class="select select-bordered" name="income_source_id"><option value="">No source</option>{{if kindIs "slice" .queries.income_sources}}{{range .queries.income_sources}}<option value="{{.income_source_id}}">{{.source_name}}</option>{{end}}{{end}}</select></label>
+          <input type="hidden" name="status" value="draft">
+          <button class="btn btn-primary sm:col-span-2">Save draft</button>
+        </form>
+      </div>
+    </details>
+    <details class="collapse-arrow collapse border border-primary/30 bg-base-100">
+      <summary class="collapse-title font-semibold">Move money between accounts</summary>
+      <div class="collapse-content">
+        <p class="mb-3 text-sm text-base-content/60">One posted transfer records an equal debit and credit. Its net effect across accounts is zero.</p>
+        <form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/transactions" hx-target="#transactions-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('transactions-search').requestSubmit()" onsubmit="if(this.elements.namedItem('account_id').value === this.elements.namedItem('destination_account_id').value) { alert('Choose two different accounts.'); return false; }">
+          <input type="hidden" name="transaction_type" value="transfer"><input type="hidden" name="status" value="posted">
+          <label class="form-control"><span class="label-text mb-1">Date</span><input class="input input-bordered" type="date" name="transaction_date" required></label>
+          <label class="form-control"><span class="label-text mb-1">Amount (CVE)</span><input class="input input-bordered" type="number" min="1" step="1" name="amount" required></label>
+          <label class="form-control"><span class="label-text mb-1">From · debit</span><select class="select select-bordered" name="account_id" required><option value="">Source account</option>{{if kindIs "slice" .queries.accounts}}{{range .queries.accounts}}<option value="{{.account_id}}">{{.account_name}}</option>{{end}}{{end}}</select></label>
+          <label class="form-control"><span class="label-text mb-1">To · credit</span><select class="select select-bordered" name="destination_account_id" required><option value="">Destination account</option>{{if kindIs "slice" .queries.accounts}}{{range .queries.accounts}}<option value="{{.account_id}}">{{.account_name}}</option>{{end}}{{end}}</select></label>
+          <label class="form-control sm:col-span-2"><span class="label-text mb-1">Note</span><input class="input input-bordered" name="description" placeholder="Savings transfer" required></label>
+          <button class="btn btn-primary sm:col-span-2">Post balanced transfer</button>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  {{- $limit := 25 -}}
+  {{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}
+  {{- $offset := 0 -}}
+  {{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}
+  {{- $search := default "" .PathParams.search -}}
+  {{- $total := 0 -}}
+  {{- if and (kindIs "slice" .queries.transactions_count) (gt (len .queries.transactions_count) 0) -}}{{- $total = (index (index .queries.transactions_count 0) "total") | int -}}{{- end -}}
+  {{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}
+  {{- $page := add (div $offset $limit) 1 -}}
+  {{- $lastOffset := mul (sub $pages 1) $limit -}}
+
+  <div class="card border border-base-300 bg-base-100 shadow-sm">
+    <div class="card-body p-4 sm:p-6">
+      <form id="transactions-search" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transactions" hx-target="#finance-transactions" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]">
+        <label class="input input-bordered flex w-full items-center gap-2 sm:max-w-md"><svg class="size-4 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" name="search" value="{{$search}}" class="grow" placeholder="Search transactions, accounts, or categories" aria-label="Search transactions"></label>
+        <div class="flex items-center gap-2"><label class="text-sm text-base-content/60" for="transaction-limit">Rows</label><select id="transaction-limit" class="select select-bordered select-sm" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><input type="hidden" name="offset" value="0"><button class="btn btn-primary btn-sm" type="submit">Search</button></div>
+      </form>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/60"><span>{{$total}} transactions</span><span>Page {{$page}} of {{$pages}}</span></div>
+      <div class="mt-2 overflow-x-auto rounded-box border border-base-300">
+        <table class="table table-zebra table-sm sm:table-md">
+          <thead><tr><th>Transaction</th><th>Account movement</th><th>Category / source</th><th class="text-right">Amount (CVE)</th><th class="text-right">Actions</th><th>Date</th><th>Created</th></tr></thead>
+          <tbody>
+            {{if kindIs "slice" .queries.transactions}}{{range .queries.transactions}}{{$row := .}}
+            <tr>
+              <td><div class="font-medium">{{.description}}</div><span class="badge badge-ghost badge-xs">{{.transaction_type}} · {{.status}}</span></td>
+              <td>{{if eq .transaction_type "transfer"}}{{.account_name}} → {{.destination_account_name}}{{else}}{{.account_name}}{{end}}</td>
+              <td>{{if .category_name}}{{.category_name}}{{else if .income_source_name}}{{.income_source_name}}{{else}}<span class="text-base-content/40">—</span>{{end}}</td>
+              <td class="text-right font-semibold">{{.amount}}</td>
+              <td class="text-right whitespace-nowrap">
+                {{if eq .status "draft"}}
+                <details class="dropdown dropdown-end">
+                  <summary class="btn btn-square btn-ghost btn-xs" title="Edit transaction" aria-label="Edit transaction"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z"></path><path d="m14 6 4 4"></path></svg></summary>
+                  <div class="dropdown-content z-20 mt-2 w-80 rounded-box border border-base-300 bg-base-100 p-4 text-left shadow-xl sm:w-96">
+                    <form class="grid gap-2" hx-put="/crud/FINANCE/transactions/{{.transaction_id}}" hx-target="#transactions-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('transactions-search').requestSubmit()">
+                      <input class="input input-bordered input-sm" type="date" name="transaction_date" value="{{.transaction_date}}" required>
+                      <input class="input input-bordered input-sm" name="description" value="{{.description}}" required>
+                      <select class="select select-bordered select-sm" name="transaction_type"><option value="income" {{if eq .transaction_type "income"}}selected{{end}}>Income</option><option value="expense" {{if eq .transaction_type "expense"}}selected{{end}}>Expense</option><option value="transfer" {{if eq .transaction_type "transfer"}}selected{{end}}>Transfer</option></select>
+                      <input class="input input-bordered input-sm" type="number" min="1" step="1" name="amount" value="{{.amount}}" required>
+                      <select class="select select-bordered select-sm" name="account_id">{{if kindIs "slice" $.queries.accounts}}{{range $.queries.accounts}}<option value="{{.account_id}}" {{if eq .account_id $row.account_id}}selected{{end}}>{{.account_name}}</option>{{end}}{{end}}</select>
+                      <select class="select select-bordered select-sm" name="destination_account_id"><option value="">No destination</option>{{if kindIs "slice" $.queries.accounts}}{{range $.queries.accounts}}<option value="{{.account_id}}" {{if eq .account_id $row.destination_account_id}}selected{{end}}>{{.account_name}}</option>{{end}}{{end}}</select>
+                      <select class="select select-bordered select-sm" name="category_id"><option value="">No category</option>{{if kindIs "slice" $.queries.categories}}{{range $.queries.categories}}<option value="{{.category_id}}" {{if eq .category_id $row.category_id}}selected{{end}}>{{.category_name}}</option>{{end}}{{end}}</select>
+                      <select class="select select-bordered select-sm" name="income_source_id"><option value="">No source</option>{{if kindIs "slice" $.queries.income_sources}}{{range $.queries.income_sources}}<option value="{{.income_source_id}}" {{if eq .income_source_id $row.income_source_id}}selected{{end}}>{{.source_name}}</option>{{end}}{{end}}</select>
+                      <div class="flex justify-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div>
+                    </form>
+                  </div>
+                </details>
+                <button class="btn btn-square btn-ghost btn-xs text-error" title="Delete draft" aria-label="Delete draft" hx-delete="/crud/FINANCE/transactions/{{.transaction_id}}" hx-target="#transactions-feedback" hx-confirm="Delete this draft transaction?" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('transactions-search').requestSubmit()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path></svg></button>
+                {{else}}<span class="tooltip tooltip-left" data-tip="Posted transactions are corrected with a void and replacement"><span class="btn btn-square btn-ghost btn-xs" aria-label="Posted transaction is locked">🔒</span></span>{{end}}
+              </td>
+              <td class="whitespace-nowrap">{{date "06/01/02 15:04" .transaction_date}}</td><td class="whitespace-nowrap">{{date "06/01/02 15:04" .created_at}}</td>
+            </tr>
+            {{else}}<tr><td colspan="7" class="py-10 text-center text-base-content/50">No transactions match this search.</td></tr>{{end}}{{else}}<tr><td colspan="7" class="py-10 text-center text-error">The transaction query did not return a row list. See the message above.</td></tr>{{end}}
+          </tbody>
+        </table>
+      </div>
+      <nav class="mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="Transaction pages">
+        <span class="text-xs text-base-content/50">Showing {{if gt $total 0}}{{add $offset 1}}–{{min $total (add $offset $limit)}}{{else}}0{{end}} of {{$total}}</span>
+        <div class="join">
+          {{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transactions?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset=0" hx-target="#finance-transactions" hx-swap="outerHTML" title="First page">«</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transactions?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance-transactions" hx-swap="outerHTML" title="Previous page">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>«</button><button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}
+          <button class="join-item btn btn-sm btn-active" aria-current="page">{{$page}}</button>
+          {{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transactions?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance-transactions" hx-swap="outerHTML" title="Next page">›</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transactions?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{$lastOffset}}" hx-target="#finance-transactions" hx-swap="outerHTML" title="Last page">»</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button><button class="join-item btn btn-sm btn-disabled" disabled>»</button>{{end}}
+        </div>
+      </nav>
+    </div>
+  </div>
+</section>
+</div>

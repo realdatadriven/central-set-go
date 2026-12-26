@@ -59,5 +59,9 @@ ADMIN.db
 database/ADMIN.db
 !ui/
 ui/*
+!ui/personal-finance/
+!ui/personal-finance/*.html
+!ui/personal-finance/parts/
+!ui/personal-finance/parts/*.html
 ui/saas-v2/
 ui/saas-v2/*.html

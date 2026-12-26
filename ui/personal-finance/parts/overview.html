@@ -1,0 +1,100 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql overview_movements
+CREATE OR REPLACE TEMP VIEW account_movements AS
+SELECT transaction_id, transaction_date, account_id, 'credit' AS side, amount, amount AS signed_amount, description
+FROM finance.transactions
+WHERE transaction_type = 'income' AND status = 'posted' AND COALESCE(excluded, false) = false
+UNION ALL
+SELECT transaction_id, transaction_date, account_id, 'debit' AS side, amount, -amount AS signed_amount, description
+FROM finance.transactions
+WHERE transaction_type = 'expense' AND status = 'posted' AND COALESCE(excluded, false) = false
+UNION ALL
+SELECT transaction_id, transaction_date, account_id, 'debit' AS side, amount, -amount AS signed_amount, description
+FROM finance.transactions
+WHERE transaction_type = 'transfer' AND status = 'posted' AND destination_account_id IS NOT NULL
+  AND account_id <> destination_account_id AND amount > 0 AND COALESCE(excluded, false) = false
+UNION ALL
+SELECT transaction_id, transaction_date, destination_account_id AS account_id, 'credit' AS side, amount, amount AS signed_amount, description
+FROM finance.transactions
+WHERE transaction_type = 'transfer' AND status = 'posted' AND destination_account_id IS NOT NULL
+  AND account_id <> destination_account_id AND amount > 0 AND COALESCE(excluded, false) = false;
+```
+
+```sql overview_accounts
+SELECT a.account_id, a.account_name, a.account_type, a.opening_balance,
+       a.opening_balance + COALESCE(SUM(m.signed_amount), 0) AS current_balance, a.active
+FROM finance.accounts AS a
+LEFT JOIN account_movements AS m ON m.account_id = a.account_id
+  AND (a.opening_date IS NULL OR m.transaction_date >= a.opening_date)
+WHERE COALESCE(a.excluded, false) = false
+GROUP BY a.account_id, a.account_name, a.account_type, a.opening_balance, a.active
+ORDER BY a.account_name;
+```
+
+```sql overview_transactions
+SELECT transaction_id, transaction_date, transaction_type, description, amount,
+       account_id, destination_account_id, category_id, income_source_id, status
+FROM finance.transactions WHERE COALESCE(excluded, false) = false
+ORDER BY transaction_date DESC, transaction_id DESC LIMIT 12;
+```
+
+```sql overview_budgets
+SELECT budget_id, budget_name, period_start, period_end, status
+FROM finance.budgets WHERE COALESCE(excluded, false) = false
+ORDER BY period_start DESC LIMIT 12;
+```
+
+```sql overview_goals
+SELECT savings_goal_id, goal_name, target_amount, target_date, status
+FROM finance.savings_goals WHERE status = 'active' AND COALESCE(excluded, false) = false
+ORDER BY savings_goal_id DESC LIMIT 8;
+```
+
+{{if not (kindIs "slice" .queries.overview_accounts)}}<div class="alert alert-error" role="alert">Accounts could not be loaded. {{.queries.overview_accounts}}</div>{{end}}
+{{if not (kindIs "slice" .queries.overview_transactions)}}<div class="alert alert-error" role="alert">Transactions could not be loaded. {{.queries.overview_transactions}}</div>{{end}}
+{{if not (kindIs "slice" .queries.overview_budgets)}}<div class="alert alert-warning" role="alert">Budgets could not be loaded. {{.queries.overview_budgets}}</div>{{end}}
+{{if not (kindIs "slice" .queries.overview_goals)}}<div class="alert alert-warning" role="alert">Savings goals could not be loaded. {{.queries.overview_goals}}</div>{{end}}
+<section class="flex flex-wrap items-end justify-between gap-4">
+          <div><p class="text-sm font-medium uppercase tracking-wide text-primary">Your money, in focus</p><h1 class="mt-1 text-3xl font-bold">Overview</h1><p class="mt-1 text-base-content/60">A clear view of this month’s finances.</p></div>
+          <button type="button" class="btn btn-primary" hx-get="/ui/personal-finance/partial/finance_transactions?top=25&amp;offset=0" hx-trigger="click" hx-target="#main-content" hx-swap="innerHTML">＋ Add transaction</button>
+        </section>
+
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <article class="stat rounded-box border border-base-300 bg-base-100 shadow-sm"><div class="stat-title">Accounts</div><div class="stat-value text-2xl">{{if kindIs "slice" .queries.overview_accounts}}{{len .queries.overview_accounts}}{{else}}—{{end}}</div><div class="stat-desc">Current balances</div></article>
+          <article class="stat rounded-box border border-base-300 bg-base-100 shadow-sm"><div class="stat-title">Transactions</div><div class="stat-value text-2xl">{{if kindIs "slice" .queries.overview_transactions}}{{len .queries.overview_transactions}}{{else}}—{{end}}</div><div class="stat-desc">Latest records</div></article>
+          <article class="stat rounded-box border border-base-300 bg-base-100 shadow-sm"><div class="stat-title">Budget plans</div><div class="stat-value text-2xl">{{if kindIs "slice" .queries.overview_budgets}}{{len .queries.overview_budgets}}{{else}}—{{end}}</div><div class="stat-desc">Periods configured</div></article>
+          <article class="stat rounded-box border border-base-300 bg-base-100 shadow-sm"><div class="stat-title">Savings goals</div><div class="stat-value text-2xl">{{if kindIs "slice" .queries.overview_goals}}{{len .queries.overview_goals}}{{else}}—{{end}}</div><div class="stat-desc">Goals in progress</div></article>
+        </section>
+
+        <section class="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+          <div id="overview-transactions" class="min-w-0" hx-get="/ui/personal-finance/partial/finance_transactions?top=25&amp;offset=0" hx-trigger="load" hx-target="#overview-transactions" hx-swap="innerHTML" aria-live="polite">
+            <div class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body"><span class="loading loading-spinner loading-sm"></span><span class="text-sm text-base-content/60">Loading transactions…</span></div></div>
+          </div>
+          <div class="space-y-6">
+            <article class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body"><div class="flex items-center justify-between"><div><h2 class="card-title">Accounts</h2><p class="text-sm text-base-content/60">Places where you keep money.</p></div><span class="badge badge-primary badge-outline">{{if kindIs "slice" .queries.overview_accounts}}{{len .queries.overview_accounts}}{{else}}—{{end}}</span></div>
+              <ul class="mt-2 divide-y divide-base-200">
+                {{if kindIs "slice" .queries.overview_accounts}}{{range .queries.overview_accounts}}<li class="flex items-center justify-between gap-3 py-3"><div><p class="font-medium">{{.account_name}}</p><p class="text-xs capitalize text-base-content/50">{{.account_type}}</p></div><span class="text-sm font-semibold">{{.current_balance}} CVE</span></li>{{else}}<li class="py-5 text-sm text-base-content/50">Create an account to get started.</li>{{end}}{{else}}<li class="py-5 text-sm text-error">Account data is unavailable.</li>{{end}}
+              </ul>
+            </div></article>
+            <article class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body"><h2 class="card-title">Savings goals</h2><p class="text-sm text-base-content/60">Keep a visible target for what matters.</p>
+              {{if kindIs "slice" .queries.overview_goals}}{{range .queries.overview_goals}}<div class="mt-2"><div class="mb-1 flex justify-between gap-4 text-sm"><span class="font-medium">{{.goal_name}}</span><span>{{.target_amount}} CVE target</span></div><progress class="progress progress-primary w-full" value="0" max="100"></progress></div>{{else}}<p class="mt-2 text-sm text-base-content/50">No savings goals yet.</p>{{end}}{{else}}<p class="mt-2 text-sm text-error">Savings goal data is unavailable.</p>{{end}}
+            </div></article>
+          </div>
+        </section>
+        <footer class="pb-4 text-center text-xs text-base-content/45">Financial records are stored in your Central Set FINANCE application.</footer>

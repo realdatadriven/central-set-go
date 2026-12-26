@@ -989,3 +989,95 @@ data:
           asset_content:    FileContent(assets/models/trendchart-elements.css)
           ui_id:            ui_id()
 ```
+
+<!-- PERSONAL FINANCE DYNAMIC UI -->
+# PERSONAL_FINANCE_UI_DATA
+```yaml
+name: PERSONAL_FINANCE_UI_DATA
+description: DaisyUI + HTMX Personal Finance interface backed by FINANCE OData and CRUD
+database: UI
+runs_as: MODEL_DATA
+admin_conn: '@DB_DRIVER_NAME:@DB_DSN'
+```
+
+## PERSONAL_FINANCE_UI
+```yaml
+table: ui
+description: Personal Finance dynamic UI
+cond: 'WHERE ui_slug = :ui_slug AND excluded = false'
+data:
+  ui_slug: personal-finance
+  ui_name: Personal Finance
+  ui_desc: Personal financial planning and monitoring in CVE
+  default_locale: en
+  active: true
+  children:
+    - table: ui_page
+      description: Personal Finance overview page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: home
+        page_title: Personal Finance Overview
+        meta_description: Overview of accounts, activity and savings goals
+        page_template: FileContent(ui/personal-finance/home.html)
+        cache_seconds: 0
+        default_page: true
+        login_required: true
+        active: true
+        #children:
+        #  - table: ui_page_data
+        #    cond: 'WHERE ui_id = :ui_id AND ui_page_id = :ui_page_id AND ui_page_data = :ui_page_data AND excluded = false'
+        #    data:
+        #      - {ui_page_data: accounts, ui_page_data_desc: Active financial accounts, odata_path: 'FINANCE/accounts?$filter=active eq true&$orderby=account_name asc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: transactions, ui_page_data_desc: Latest transactions, odata_path: 'FINANCE/transactions?$orderby=transaction_date desc&$top=12', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: budgets, ui_page_data_desc: Budget periods, odata_path: 'FINANCE/budgets?$orderby=period_start desc&$top=12', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: goals, ui_page_data_desc: Savings goals, odata_path: "FINANCE/savings_goals?$filter=status eq 'active'&$orderby=savings_goal_id desc&$top=8", ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+    - table: ui_page
+      description: Transactions and finance setup page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: transactions
+        page_title: Transactions and Plans
+        meta_description: Manage transactions, accounts, categories, budgets and savings goals
+        page_template: FileContent(ui/personal-finance/transactions.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: true
+        active: true
+        #children:
+        #  - table: ui_page_data
+        #    cond: 'WHERE ui_id = :ui_id AND ui_page_id = :ui_page_id AND ui_page_data = :ui_page_data AND excluded = false'
+        #    data:
+        #      - {ui_page_data: transactions, ui_page_data_desc: Latest transactions, odata_path: 'FINANCE/transactions?$orderby=transaction_date desc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: accounts, ui_page_data_desc: Financial accounts, odata_path: 'FINANCE/accounts?$orderby=account_name asc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: categories, ui_page_data_desc: All categories, odata_path: 'FINANCE/categories?$orderby=category_name asc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: income_sources, ui_page_data_desc: Income sources, odata_path: 'FINANCE/income_sources?$orderby=source_name asc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: budgets, ui_page_data_desc: Budget periods, odata_path: 'FINANCE/budgets?$orderby=period_start desc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: budget_items, ui_page_data_desc: Budget allocations, odata_path: 'FINANCE/budget_items?$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: goals, ui_page_data_desc: Savings goals, odata_path: 'FINANCE/savings_goals?$orderby=savings_goal_id desc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: goal_contributions, ui_page_data_desc: Goal contributions, odata_path: 'FINANCE/goal_contributions?$orderby=contribution_date desc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: transaction_lines, ui_page_data_desc: Split transaction lines, odata_path: 'FINANCE/transaction_lines?$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+        #      - {ui_page_data: transaction_voids, ui_page_data_desc: Transaction void audit records, odata_path: 'FINANCE/transaction_voids?$orderby=void_date desc&$top=100', ui_page_id: ui_page_id(), ui_id: ui_id(), active: false}
+    - table: ui_partial
+      description: Transactions subject partial with search, pagination, and CRUD controls
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data:
+        ui_partial: finance_transactions
+        ui_partial_desc: Responsive searchable transaction table with paging and draft CRUD
+        partial_template: FileContent(ui/personal-finance/parts/transactions.html)
+        active: true
+        ui_id: ui_id()
+    - table: ui_partial
+      description: Personal Finance overview content partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data:
+        ui_partial: finance_overview
+        ui_partial_desc: Overview cards, account balances, and savings goals
+        partial_template: FileContent(ui/personal-finance/parts/overview.html)
+        active: true
+        ui_id: ui_id()
+```
+
+The Personal Finance templates attach `FINANCE` through authenticated `erpl_odata` DuckDB SQL blocks, following `ui/saas-v2/dashboard.html`. The home page is an HTMX shell: it loads `finance_overview` on page load, and the sidebar loads `finance_overview` or `finance_transactions` on click into `#main-content`. Overview query names are prefixed to keep results separate from the transaction partial. The transaction partial uses request `top`, `offset`, and `search` params; the legacy `ui_page_data` rows above remain inactive. Create, update, and delete use `/crud/FINANCE/transactions`. Apply the FINANCE model before this UI seed.

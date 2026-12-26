@@ -532,7 +532,10 @@ func (app *application) RenderUIPartial(params Dict) Dict {
 	// 2) every active partial for this ui, so cross-partial {{template}} calls
 	// keep working; the requested one must be among them.
 	sql = `select * from "ui_partial" where ui_id = ? and active = true and excluded = false order by ui_partial_id asc`
-	partials, err := app.GetRowsByFilter(sql, params, []any{uiID})
+	if partialName != "" {
+		sql = `select * from "ui_partial" where ui_id = ? and ui_partial = ? and active = true and excluded = false order by ui_partial_id asc`
+	}
+	partials, err := app.GetRowsByFilter(sql, params, []any{uiID, partialName})
 	if err != nil {
 		return Dict{"success": false, "msg": fmt.Sprintf("failed to fetch ui_partial: %s", err)}
 	}
@@ -591,6 +594,7 @@ func (app *application) RenderUIPartial(params Dict) Dict {
 	// 4) parse every active partial as a named template, then execute only
 	// the requested one.
 	tset := template.New(partialName).Funcs(funcMap)
+	tmplData["queries"] = Dict{}
 	for _, p := range partials {
 		name, _ := p["ui_partial"].(string)
 		body, _ := p["partial_template"].(string)
@@ -598,11 +602,13 @@ func (app *application) RenderUIPartial(params Dict) Dict {
 			continue
 		}
 		blocks, remaining := ExtractSQLBlocksV2(body)
+		// fmt.Println(name, blocks)
 		if len(blocks) > 0 {
 			body = remaining
 			for _, block := range blocks {
 				tmpl, err := app.RenderTextTemplate(block["code"].(string), tmplData)
 				if err != nil {
+					fmt.Printf("failed to render SQL template: %s\n", err)
 					return Dict{"success": false, "msg": fmt.Sprintf("failed to render SQL template: %s", err)}
 				}
 				// fmt.Println(block["code"], tmpl)
@@ -610,9 +616,13 @@ func (app *application) RenderUIPartial(params Dict) Dict {
 			}
 			queries, err := ExecuteSQLBlocks(blocks)
 			if err != nil {
+				fmt.Printf("failed to execute SQL blocks: %s\n", err)
 				return Dict{"success": false, "msg": fmt.Sprintf("failed to execute SQL blocks: %s", err)}
 			}
-			tmplData["queries"] = queries
+			// tmplData["queries"] = queries
+			for k, v := range queries {
+				tmplData["queries"].(Dict)[k] = v
+			}
 		}
 		var perr error
 		if name == partialName {

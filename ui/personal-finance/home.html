@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal Finance</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.js"
+    integrity="sha384-S/Hqv3GQ+1p3MkOtrWZAx2m6rDYHNGuYiiRt2W8arDk/d6mkwGQ6GhC+pbkxCRtN"
+    crossorigin="anonymous"></script>
+</head>
+
+<body class="min-h-screen bg-base-200 text-base-content">
+  <div class="drawer lg:drawer-open">
+    <input id="finance-nav" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content">
+      <header class="navbar border-b border-base-300 bg-base-100 px-4 lg:px-8">
+        <label for="finance-nav" class="btn btn-square btn-ghost lg:hidden" aria-label="Open navigation">☰</label>
+        <div class="flex-1"><span class="text-lg font-semibold">Personal Finance</span></div>
+        <div class="text-sm text-base-content/60">Cape Verde Escudo · CVE</div>
+      </header>
+      <main id="main-content" class="mx-auto min-h-[70vh] max-w-7xl space-y-7 p-4 lg:p-8"
+        hx-get="/ui/personal-finance/partial/finance_overview" hx-trigger="load" hx-swap="innerHTML" aria-live="polite">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body"><span class="loading loading-spinner loading-sm"></span><span
+              class="text-sm text-base-content/60">Loading overview…</span></div>
+        </div>
+      </main>
+    </div>
+    <aside class="drawer-side z-20">
+      <label for="finance-nav" aria-label="Close navigation" class="drawer-overlay"></label>
+      <nav class="min-h-full w-72 bg-base-100 p-5">
+        <button type="button" class="mb-8 flex items-center gap-3 text-left text-lg font-bold"
+          hx-get="/ui/personal-finance/partial/finance_overview" hx-trigger="click" hx-target="#main-content"
+          hx-swap="innerHTML"><span
+            class="grid size-10 place-items-center rounded-xl bg-primary text-primary-content">₵</span>Personal
+          Finance</button>
+        <p class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-base-content/40">Workspace</p>
+        <ul class="menu gap-1">
+          <li><button type="button" id="nav-overview" data-finance-nav class="active"
+              hx-get="/ui/personal-finance/partial/finance_overview" hx-trigger="click" hx-target="#main-content"
+              hx-swap="innerHTML"
+              hx-on:htmx:after:request="if(ctx.response.status < 400) { document.querySelectorAll('[data-finance-nav]').forEach((item) => item.classList.remove('active')); document.getElementById('nav-overview').classList.add('active'); }"
+              onclick="document.getElementById('finance-nav').checked = false">Overview</button></li>
+          <li><button type="button" id="nav-transactions" data-finance-nav
+              hx-get="/ui/personal-finance/partial/finance_transactions?top=25&amp;offset=0" hx-trigger="click"
+              hx-target="#main-content" hx-swap="innerHTML"
+              hx-on:htmx:after:request="if(ctx.response.status < 400) { document.querySelectorAll('[data-finance-nav]').forEach((item) => item.classList.remove('active')); document.getElementById('nav-transactions').classList.add('active'); }"
+              onclick="document.getElementById('finance-nav').checked = false">Transactions</button></li>
+        </ul>
+        <div class="mt-10 rounded-box bg-base-200 p-4">
+          <p class="font-semibold">A steady plan</p>
+          <p class="mt-1 text-xs leading-relaxed text-base-content/60">Track what comes in, plan what goes out, and make
+            progress visible.</p>
+        </div>
+      </nav>
+    </aside>
+  </div>
+</body>
+
+</html>
