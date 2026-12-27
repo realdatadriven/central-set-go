@@ -20,7 +20,10 @@
       <header class="navbar border-b border-base-300 bg-base-100 px-4 lg:px-8">
         <label for="finance-nav" class="btn btn-square btn-ghost lg:hidden" aria-label="Open navigation">☰</label>
         <div class="flex-1"><span class="text-lg font-semibold">Personal Finance</span></div>
-        <div class="text-sm text-base-content/60">Cape Verde Escudo · CVE</div>
+        <div class="flex items-center gap-3">
+          <span class="hidden text-sm text-base-content/60 sm:inline">Cape Verde Escudo · CVE</span>
+          <a href="#" class="btn btn-ghost btn-sm" hx-post="/ui/personal-finance/logout">Log out</a>
+        </div>
       </header>
       <main id="main-content" class="mx-auto min-h-[70vh] max-w-7xl space-y-7 p-4 lg:p-8"
         hx-get="/ui/personal-finance/partial/finance_overview" hx-trigger="load" hx-swap="innerHTML" aria-live="polite">

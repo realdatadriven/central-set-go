@@ -10,6 +10,7 @@ import (
 	htmltemplate "html/template"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -238,12 +239,17 @@ func (app *application) serve_ui_page(w http.ResponseWriter, r *http.Request) {
 	// anonymous
 	user := app.getAnonymous()
 	userFromSess, err := app.getUser(r)
+	uiSlug := r.PathValue("ui_slug")
+	pageKey := r.PathValue("page_key")
 	if err == nil {
-		// fmt.Println("USER:", userFromSess)
-		if r.PathValue("page_key") == "login" {
-			// w.Header().Set("HX-Redirect", "/ui/"+r.PathValue("ui_slug"))
-			// w.WriteHeader(http.StatusOK)
-			http.Redirect(w, r, "/ui/"+r.PathValue("ui_slug"), http.StatusSeeOther)
+		if uiSlug == "auth" {
+			if redirect := safeUIRedirect(q.Get("redirect")); redirect != "" {
+				http.Redirect(w, r, redirect, http.StatusSeeOther)
+				return
+			}
+			pageKey = "dashboard"
+		} else if pageKey == "login" {
+			http.Redirect(w, r, "/ui/"+uiSlug, http.StatusSeeOther)
 			return
 		}
 		user = userFromSess
@@ -256,8 +262,8 @@ func (app *application) serve_ui_page(w http.ResponseWriter, r *http.Request) {
 		"user": user,
 		"data": Dict{
 			"db":          env.GetString("UIDB", "UI"),
-			"ui_slug":     r.PathValue("ui_slug"),
-			"page_key":    r.PathValue("page_key"),
+			"ui_slug":     uiSlug,
+			"page_key":    pageKey,
 			"path_params": pathParams,
 		},
 	}
@@ -267,6 +273,17 @@ func (app *application) serve_ui_page(w http.ResponseWriter, r *http.Request) {
 	params["loc"] = app.getLocationFromRequest(r, Dict{})
 	res := app.RenderUIPage(params)
 	if success, _ := res["success"].(bool); !success {
+		if loginRequired, _ := res["login_required"].(bool); loginRequired {
+			destination := r.URL.RequestURI()
+			loginURL := app.uiLoginURL(uiSlug, destination)
+			if r.Header.Get("HX-Request") == "true" {
+				w.Header().Set("HX-Redirect", loginURL)
+				w.WriteHeader(http.StatusNoContent)
+			} else {
+				http.Redirect(w, r, loginURL, http.StatusSeeOther)
+			}
+			return
+		}
 		http.Error(w, fmt.Sprintf("%v", res["msg"]), http.StatusNotFound)
 		return
 	}
@@ -277,6 +294,36 @@ func (app *application) serve_ui_page(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", res["content_type"].(string))
 	w.Write([]byte(res["data"].(string)))
+}
+
+// safeUIRedirect accepts only local absolute paths to keep auth redirects on
+// this server and avoid protocol-relative or external redirect targets.
+func safeUIRedirect(redirect string) string {
+	redirect = strings.TrimSpace(redirect)
+	if redirect == "" || !strings.HasPrefix(redirect, "/") || strings.HasPrefix(redirect, "//") {
+		return ""
+	}
+	return redirect
+}
+
+// uiLoginURL prefers a login page belonging to the requested UI and falls back
+// to the shared auth UI when the application has no local login page.
+func (app *application) uiLoginURL(uiSlug, redirect string) string {
+	params := Dict{"lang": "en", "data": Dict{"db": env.GetString("UIDB", "UI"), "ui_slug": uiSlug}}
+	sql := `select ui_id from "ui" where ui_slug = ? and active = true and excluded = false`
+	ui, err := app.GetRowByFilter(sql, params, []any{uiSlug})
+	loginURL := "/ui/auth"
+	if err == nil && len(ui) > 0 {
+		pageSQL := `select ui_page_id from "ui_page" where ui_id = ? and page_key = 'login' and active = true and excluded = false`
+		page, pageErr := app.GetRowByFilter(pageSQL, params, []any{ui["ui_id"]})
+		if pageErr == nil && len(page) > 0 {
+			loginURL = "/ui/" + url.PathEscape(uiSlug) + "/login"
+		}
+	}
+	if redirect = safeUIRedirect(redirect); redirect != "" {
+		loginURL += "?redirect=" + url.QueryEscape(redirect)
+	}
+	return loginURL
 }
 
 func (app *application) serve_ui_partial(w http.ResponseWriter, r *http.Request) {
@@ -391,6 +438,15 @@ func (app *application) RenderUIPage(params Dict) Dict {
 		"PathParams": pathParams,
 		"config":     Dict{"frontend_url": app.config.frontend_url},
 		"user":       params["user"],
+	}
+	if uiSlug == "auth" && pageKey == "dashboard" {
+		apps, err := app.GetRowsByFilter(`select ui_slug, ui_name, ui_desc from "ui"
+			where active = true and excluded = false and ui_slug <> 'auth'
+			order by ui_name asc`, params, nil)
+		if err != nil {
+			return Dict{"success": false, "msg": fmt.Sprintf("failed to fetch available UIs: %s", err)}
+		}
+		tmplData["AvailableUIs"] = apps
 	}
 	sql = `select * from "ui_page_data" where ui_page_id = ? and active = true and excluded = false`
 	pageDataRows, err := app.GetRowsByFilter(sql, params, []any{pageID})
@@ -858,11 +914,15 @@ func (app *application) ui_login(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err := app.getUser(r)
 	if err == nil {
+		redirect := safeUIRedirect(r.URL.Query().Get("redirect"))
+		if redirect == "" {
+			redirect = "/ui/" + uiSlug
+		}
 		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Redirect", "/ui/"+uiSlug)
+			w.Header().Set("HX-Redirect", redirect)
 			w.WriteHeader(http.StatusNoContent)
 		} else {
-			http.Redirect(w, r, "/ui/"+r.PathValue("ui_slug"), http.StatusSeeOther)
+			http.Redirect(w, r, redirect, http.StatusSeeOther)
 		}
 		return
 	}
@@ -910,6 +970,10 @@ func (app *application) ui_login(w http.ResponseWriter, r *http.Request) {
 	}
 	email := r.PostFormValue("email")
 	password := r.PostFormValue("password")
+	redirect := safeUIRedirect(r.PostFormValue("redirect_path"))
+	if redirect == "" {
+		redirect = safeUIRedirect(r.URL.Query().Get("redirect"))
+	}
 	if email == "" || password == "" {
 		if response_tmpl != "" {
 			lang := getLang(r)
@@ -956,7 +1020,10 @@ func (app *application) ui_login(w http.ResponseWriter, r *http.Request) {
 	}
 	// TWO FACTOR AUTH
 	if two_factor, ok := res["two_factor"]; ok && app.toBool(two_factor) {
-		_link := fmt.Sprintf("/ui/%s/two-factor?username=%s", uiSlug, email)
+		_link := fmt.Sprintf("/ui/%s/two-factor?username=%s", url.PathEscape(uiSlug), url.QueryEscape(email))
+		if redirect != "" {
+			_link += "&redirect=" + url.QueryEscape(redirect)
+		}
 		// fmt.Println("2FactorRedirect:", _link)
 		if r.Header.Get("HX-Request") == "true" {
 			w.Header().Set("HX-Redirect", _link)
@@ -968,7 +1035,10 @@ func (app *application) ui_login(w http.ResponseWriter, r *http.Request) {
 	app.startUISession(w, r, res)
 	// w.Header().Set("HX-Redirect", "/ui/"+uiSlug)
 	// w.WriteHeader(http.StatusOK)
-	_link := fmt.Sprintf("/ui/%s", uiSlug)
+	_link := "/ui/" + url.PathEscape(uiSlug)
+	if redirect != "" {
+		_link = redirect
+	}
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", _link)
 		w.WriteHeader(http.StatusNoContent)
@@ -1133,12 +1203,20 @@ func (app *application) ui_validate_code(w http.ResponseWriter, r *http.Request)
 	}
 	app.startUISession(w, r, res)
 	uiSlug := r.PathValue("ui_slug")
+	redirect, _ := data["redirect_path"].(string)
+	redirect = safeUIRedirect(redirect)
+	if redirect == "" {
+		redirect = safeUIRedirect(r.URL.Query().Get("redirect"))
+	}
+	if redirect == "" {
+		redirect = "/ui/" + url.PathEscape(uiSlug)
+	}
 	if r.Header.Get("HX-Request") == "true" {
-		w.Header().Set("HX-Redirect", "/ui/"+uiSlug)
+		w.Header().Set("HX-Redirect", redirect)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	http.Redirect(w, r, "/ui/"+uiSlug, http.StatusSeeOther)
+	http.Redirect(w, r, redirect, http.StatusSeeOther)
 }
 
 func (app *application) ui_signup(w http.ResponseWriter, r *http.Request) {
@@ -1364,10 +1442,10 @@ func (app *application) logoutHandler(w http.ResponseWriter, r *http.Request) {
 	_, err := app.getUser(r)
 	if err != nil {
 		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Redirect", "/ui/"+uiSlug+"/login")
+			w.Header().Set("HX-Redirect", app.uiLoginURL(uiSlug, ""))
 			w.WriteHeader(http.StatusNoContent)
 		} else {
-			http.Redirect(w, r, "/ui/"+uiSlug+"/login", http.StatusSeeOther)
+			http.Redirect(w, r, app.uiLoginURL(uiSlug, ""), http.StatusSeeOther)
 		}
 		return
 	}
@@ -1485,11 +1563,12 @@ func (app *application) handleSaaS(w http.ResponseWriter, r *http.Request) {
 	user, err := app.getUser(r)
 	if err != nil {
 		if ui != "" {
+			loginURL := app.uiLoginURL(ui, "/ui/"+url.PathEscape(ui))
 			if r.Header.Get("HX-Request") == "true" {
-				w.Header().Set("HX-Redirect", "/ui/"+ui+"/login")
+				w.Header().Set("HX-Redirect", loginURL)
 				w.WriteHeader(http.StatusNoContent)
 			} else {
-				http.Redirect(w, r, "/ui/"+ui+"/login", http.StatusSeeOther)
+				http.Redirect(w, r, loginURL, http.StatusSeeOther)
 			}
 		}
 		return

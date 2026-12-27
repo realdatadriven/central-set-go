@@ -1191,4 +1191,43 @@ data:
         default_page: false
         login_required: false
         active: true
+    - table: ui_page
+      description: Shared authenticated password change page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: alter-password
+        page_title: Change password - Central Set
+        meta_description: Change your Central Set account password
+        page_template: FileContent(ui/saas-v2/alter-password.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: true
+        active: true
+    - table: ui_page
+      description: Shared two-factor verification page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: two-factor
+        page_title: Verify sign-in - Central Set
+        meta_description: Verify your Central Set account sign-in
+        page_template: FileContent(ui/saas-v2/two-factor-code.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: false
+        active: true
+    - table: ui_page
+      description: Authenticated application launcher
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: dashboard
+        page_title: Available applications - Central Set
+        meta_description: Open an application available to your Central Set account
+        page_template: FileContent(ui/saas-v2/auth-dashboard.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: true
+        active: true
 ```
