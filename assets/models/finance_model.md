@@ -272,7 +272,7 @@ data:
   - {category_name: Other Expense, category_type: expense, active: true}
 ```
 
-# FINANCE_DEFAULT_ACCOUNTS
+## FINANCE_DEFAULT_ACCOUNTS
 ```yaml
 table: accounts
 description: Create zero-balance starter accounts for a new finance workspace

@@ -160,7 +160,7 @@ func (app *application) crud_api(w http.ResponseWriter, r *http.Request) Dict {
 		pathParams[k] = q.Get(k)
 	}
 	user := app.getAnonymous()
-	contentType := strings.ToLower(r.Header.Get("Content-Type"))
+	/*contentType := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.Contains(contentType, "application/json") {
 		token := app.verifyToken(r)
 		if !token["success"].(bool) {
@@ -168,12 +168,13 @@ func (app *application) crud_api(w http.ResponseWriter, r *http.Request) Dict {
 		} else if _user := contextGetAuthenticatedUser(r); _user != nil {
 			user = *_user
 		}
-	} else {
-		userFromSess, err := app.getUser(r)
-		if err != nil {
-			user = userFromSess
-		}
+	} else {*/
+	userFromSess, err := app.getUser(r)
+	if err == nil {
+		user = userFromSess
 	}
+	//}
+	fmt.Println("USER:", user)
 	sql := `select * from app where (lower(app) = ? or lower(db) = ?) and excluded = false`
 	_app, err := app.AdminGetRowByFilter(sql, []any{strings.ToLower(db), strings.ToLower(db)})
 	if err != nil {

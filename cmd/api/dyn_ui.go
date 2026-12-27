@@ -204,7 +204,7 @@ func (app *application) getUser(r *http.Request) (Dict, error) {
 		if err != nil {
 			return nil, err
 		}
-		// fmt.Println("TOKEN MODE", os.Getenv("COOKIE_MODE"), usr, err)
+		//fmt.Println("TOKEN MODE", os.Getenv("COOKIE_MODE"), usr, err)
 		usr["token"] = cookie.Value
 		return usr, err
 	} else {
