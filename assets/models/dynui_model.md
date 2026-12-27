@@ -1117,3 +1117,78 @@ data:
 ```
 
 The Personal Finance templates attach `FINANCE` through authenticated `erpl_odata` DuckDB SQL blocks, following `ui/saas-v2/dashboard.html`. The home page loads `finance_overview` on page load; the sidebar swaps each subject partial into `#main-content`. Each list accepts `top`, `offset`, and `search` and uses the existing `/crud/FINANCE/{table}` API for CRUD. Posted transactions remain immutable; transaction voids are shown as an audit list. Apply the FINANCE model before this UI seed.
+
+## GLOBAL_AUTH_UI_DATA
+```yaml
+name: GLOBAL_AUTH_UI_DATA
+description: Shared authentication pages backed by the SAAS v2 auth templates
+database: UI
+runs_as: MODEL_DATA
+admin_conn: '@DB_DRIVER_NAME:@DB_DSN'
+```
+
+## GLOBAL_AUTH_UI
+```yaml
+table: ui
+description: Global authentication UI using the SAAS v2 login, signup and password pages
+cond: 'WHERE ui_slug = :ui_slug AND excluded = false'
+data:
+  ui_slug: auth
+  ui_name: Central Set Account
+  ui_desc: Shared sign-in, account creation and password recovery pages
+  default_locale: en
+  active: true
+  children:
+    - table: ui_page
+      description: Shared login page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: login
+        page_title: Sign in - Central Set
+        meta_description: Sign in to your Central Set account
+        page_template: FileContent(ui/saas-v2/login.html)
+        cache_seconds: 0
+        default_page: true
+        login_required: false
+        active: true
+    - table: ui_page
+      description: Shared signup page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: signup
+        page_title: Create an account - Central Set
+        meta_description: Create a Central Set account
+        page_template: FileContent(ui/saas-v2/signup.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: false
+        active: true
+    - table: ui_page
+      description: Shared password recovery page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: password-recovery
+        page_title: Recover password - Central Set
+        meta_description: Request a password recovery link for your Central Set account
+        page_template: FileContent(ui/saas-v2/password-recovery.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: false
+        active: true
+    - table: ui_page
+      description: Shared password reset page
+      cond: 'WHERE ui_id = :ui_id AND page_key = :page_key AND excluded = false'
+      data:
+        ui_id: ui_id()
+        page_key: reset-password
+        page_title: Reset password - Central Set
+        meta_description: Set a new password for your Central Set account
+        page_template: FileContent(ui/saas-v2/password-reset.html)
+        cache_seconds: 0
+        default_page: false
+        login_required: false
+        active: true
+```
