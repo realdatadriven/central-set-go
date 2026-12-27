@@ -15,7 +15,7 @@ hero:
       mobile: "gradient-mobile.webp"
 
   badge:
-    text: v1.200.10
+    text: v1.201.4
     color: secondary
     pill: false
     soft: true
