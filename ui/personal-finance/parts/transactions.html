@@ -63,23 +63,23 @@ LIMIT {{ $limit }} OFFSET {{ $offset }};
 ```
 
 ```sql accounts
-SELECT account_id, account_name, active 
+SELECT account_id, account_name, active
 FROM finance.accounts
-WHERE COALESCE(excluded, false) = false 
+WHERE COALESCE(excluded, false) = false
 ORDER BY account_name;
 ```
 
 ```sql categories
-SELECT category_id, category_name, category_type, active 
+SELECT category_id, category_name, category_type, active
 FROM finance.categories
-WHERE COALESCE(excluded, false) = false 
+WHERE COALESCE(excluded, false) = false
 ORDER BY category_name;
 ```
 
 ```sql income_sources
-SELECT income_source_id, source_name, active 
+SELECT income_source_id, source_name, active
 FROM finance.income_sources
-WHERE COALESCE(excluded, false) = false 
+WHERE COALESCE(excluded, false) = false
 ORDER BY source_name;
 ```
 

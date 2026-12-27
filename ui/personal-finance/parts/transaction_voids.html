@@ -1,0 +1,30 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (TYPE http_bearer, TOKEN '{{.user.token}}', SCOPE '{{.Host}}');
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql finance_transaction_voids_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total FROM finance.transaction_voids AS x LEFT JOIN finance.transactions AS t ON t.transaction_id=x.transaction_id
+WHERE COALESCE(x.excluded,false)=false {{if ne $search ""}}AND (lower(COALESCE(t.description,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.reason,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}};
+```
+
+```sql finance_transaction_voids_rows
+{{- $limit := "25" -}}{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}{{- $offset := "0" -}}{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT x.*, t.description AS transaction_description FROM finance.transaction_voids AS x LEFT JOIN finance.transactions AS t ON t.transaction_id=x.transaction_id
+WHERE COALESCE(x.excluded,false)=false {{if ne $search ""}}AND (lower(COALESCE(t.description,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.reason,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}}
+ORDER BY x.created_at DESC, x.transaction_void_id DESC LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+{{- $limit := 25 -}}{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}{{- $offset := 0 -}}{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}{{- $search := default "" .PathParams.search -}}{{- $total := 0 -}}{{- if and (kindIs "slice" .queries.finance_transaction_voids_count) (gt (len .queries.finance_transaction_voids_count) 0) -}}{{- $total = (index (index .queries.finance_transaction_voids_count 0) "total") | int -}}{{- end -}}{{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}{{- $page := add (div $offset $limit) 1 -}}{{- $lastOffset := mul (sub $pages 1) $limit -}}
+<div id="finance_transaction_voids"><section class="space-y-5"><div><p class="text-sm font-semibold uppercase tracking-wide text-primary">Personal Finance</p><h2 class="mt-1 text-2xl font-bold">Transaction void audit</h2><p class="mt-1 text-sm text-base-content/60">Immutable records documenting posted transaction corrections.</p></div>
+{{if not (kindIs "slice" .queries.finance_transaction_voids_rows)}}<div class="alert alert-error">Void audit records could not be loaded. {{.queries.finance_transaction_voids_rows}}</div>{{end}}
+<div class="card border border-base-300 bg-base-100"><div class="card-body p-4"><form id="finance_transaction_voids-search" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transaction_voids" hx-target="#finance_transaction_voids" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]" class="flex flex-col gap-3 sm:flex-row"><input class="input input-bordered w-full" type="search" name="search" value="{{$search}}" placeholder="Search voids"><input type="hidden" name="offset" value="0"><select class="select select-bordered" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><button class="btn btn-primary" type="submit">Search</button></form><div class="mt-3 overflow-x-auto"><table class="table table-zebra table-sm"><thead><tr><th>Transaction</th><th>Reason</th><th>Void date</th><th>Created</th></tr></thead><tbody>{{if kindIs "slice" .queries.finance_transaction_voids_rows}}{{range .queries.finance_transaction_voids_rows}}<tr><td>{{.transaction_description}}</td><td>{{.reason}}</td><td>{{date "06/01/02" .void_date}}</td><td>{{date "06/01/02 15:04" .created_at}}</td></tr>{{else}}<tr><td colspan="4" class="text-center text-base-content/50">No void records.</td></tr>{{end}}{{else}}<tr><td colspan="4" class="text-error">Query did not return a row list.</td></tr>{{end}}</tbody></table></div><div class="mt-3 flex justify-between"><span>{{$total}} records · page {{$page}} of {{$pages}}</span><div class="join">{{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transaction_voids?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance_transaction_voids" hx-swap="outerHTML">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}<button class="join-item btn btn-sm btn-active">{{$page}}</button>{{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_transaction_voids?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance_transaction_voids" hx-swap="outerHTML">›</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button>{{end}}</div></div><p class="mt-3 text-xs text-base-content/50">Use the transaction correction workflow to create void records; this audit list is read-only.</p></div></div></section></div>

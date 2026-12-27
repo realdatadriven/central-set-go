@@ -1,0 +1,101 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql finance_accounts_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total
+FROM finance.accounts AS x
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.account_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.institution,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.account_type,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}};
+```
+
+```sql finance_accounts_rows
+{{- $limit := "25" -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}
+{{- $offset := "0" -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+WITH movements AS (
+  SELECT account_id, transaction_date, amount AS signed_amount FROM finance.transactions WHERE transaction_type='income' AND status='posted' AND COALESCE(excluded,false)=false
+  UNION ALL SELECT account_id, transaction_date, -amount AS signed_amount FROM finance.transactions WHERE transaction_type='expense' AND status='posted' AND COALESCE(excluded,false)=false
+  UNION ALL SELECT account_id, transaction_date, -amount AS signed_amount FROM finance.transactions WHERE transaction_type='transfer' AND status='posted' AND destination_account_id IS NOT NULL AND account_id<>destination_account_id AND amount>0 AND COALESCE(excluded,false)=false
+  UNION ALL SELECT destination_account_id AS account_id, transaction_date, amount AS signed_amount FROM finance.transactions WHERE transaction_type='transfer' AND status='posted' AND destination_account_id IS NOT NULL AND account_id<>destination_account_id AND amount>0 AND COALESCE(excluded,false)=false
+)
+SELECT x.*, x.opening_balance + COALESCE(SUM(m.signed_amount), 0) AS current_balance
+FROM finance.accounts AS x LEFT JOIN movements AS m ON m.account_id=x.account_id AND (x.opening_date IS NULL OR m.transaction_date >= x.opening_date)
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.account_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.institution,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.account_type,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}}
+GROUP BY x.account_id, x.account_name, x.account_type, x.opening_balance, x.opening_date, x.institution, x.active, x.notes, x.user_id, x.created_at, x.updated_at, x.excluded
+ORDER BY x.created_at DESC, x.account_id DESC
+LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+<div id="finance_accounts">
+<section class="space-y-5" aria-labelledby="finance_accounts-heading">
+<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold uppercase tracking-wide text-primary">Personal Finance</p><h2 id="finance_accounts-heading" class="mt-1 text-2xl font-bold">Accounts</h2><p class="mt-1 text-sm text-base-content/60">Manage cash, bank, savings, and other money accounts.</p></div></div>
+<div id="finance_accounts-feedback" aria-live="polite"></div>
+{{if not (kindIs "slice" .queries.finance_accounts_rows)}}<div class="alert alert-error" role="alert">Accounts could not be loaded from FINANCE OData. {{.queries.finance_accounts_rows}}</div>{{end}}
+<details class="collapse-arrow collapse border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">Add Account</summary><div class="collapse-content"><form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/accounts" hx-target="#finance_accounts-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_accounts-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Account name</span><input class="input input-bordered" type="text" name="account_name" required></label>
+<label class="form-control"><span class="label-text mb-1">Account type</span><select class="select select-bordered" name="account_type" required><option value="bank" {{if eq "bank" "bank"}}selected{{end}}>Bank</option><option value="cash" {{if eq "cash" "bank"}}selected{{end}}>Cash</option><option value="savings" {{if eq "savings" "bank"}}selected{{end}}>Savings</option><option value="mobile_money" {{if eq "mobile_money" "bank"}}selected{{end}}>Mobile money</option><option value="investment" {{if eq "investment" "bank"}}selected{{end}}>Investment</option></select></label>
+<label class="form-control"><span class="label-text mb-1">Opening balance (CVE)</span><input class="input input-bordered" type="number" name="opening_balance" value="0" min="0" step="1" required></label>
+<label class="form-control"><span class="label-text mb-1">Opening date</span><input class="input input-bordered" type="date" name="opening_date"></label>
+<label class="form-control"><span class="label-text mb-1">Institution</span><input class="input input-bordered" type="text" name="institution"></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="active" required><option value="true" {{if eq "true" "true"}}selected{{end}}>Active</option><option value="false" {{if eq "false" "true"}}selected{{end}}>Inactive</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes"></textarea></label>
+<button class="btn btn-primary sm:col-span-2" type="submit">Save</button></form></div></details>
+{{- $limit := 25 -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}
+{{- $offset := 0 -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}
+{{- $search := default "" .PathParams.search -}}
+{{- $total := 0 -}}
+{{- if and (kindIs "slice" .queries.finance_accounts_count) (gt (len .queries.finance_accounts_count) 0) -}}{{- $total = (index (index .queries.finance_accounts_count 0) "total") | int -}}{{- end -}}
+{{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}
+{{- $page := add (div $offset $limit) 1 -}}
+{{- $lastOffset := mul (sub $pages 1) $limit -}}
+<div class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body p-4 sm:p-6"><form id="finance_accounts-search" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_accounts" hx-target="#finance_accounts" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]"><label class="input input-bordered flex w-full items-center gap-2 sm:max-w-md"><input type="search" name="search" value="{{ $search }}" class="grow" placeholder="Search accounts" aria-label="Search Accounts"></label><div class="flex items-center gap-2"><label class="text-sm text-base-content/60" for="finance_accounts-limit">Rows</label><select id="finance_accounts-limit" class="select select-bordered select-sm" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><input type="hidden" name="offset" value="0"><button class="btn btn-primary btn-sm" type="submit">Search</button></div></form><div class="mt-2 flex justify-between gap-2 text-sm text-base-content/60"><span>{{ $total }} records</span><span>Page {{ $page }} of {{ $pages }}</span></div><div class="mt-2 overflow-x-auto rounded-box border border-base-300"><table class="table table-zebra table-sm sm:table-md"><thead><tr>
+<th>Account</th>
+<th>Type</th>
+<th>Institution</th>
+<th>Opening balance</th>
+<th>Current balance</th>
+<th>Status</th>
+<th class="text-right">Actions</th>
+<th>Opening date</th>
+<th>Created</th></tr></thead><tbody>
+{{if kindIs "slice" .queries.finance_accounts_rows}}{{range .queries.finance_accounts_rows}}{{$row := .}}<tr>
+<td>{{.account_name}}</td>
+<td>{{.account_type}}</td>
+<td>{{default "" .institution}}</td>
+<td>{{.opening_balance}}</td>
+<td>{{.current_balance}}</td>
+<td>{{if .active}}Active{{else}}Inactive{{end}}</td>
+<td class="text-right whitespace-nowrap"><details class="dropdown dropdown-end"><summary class="btn btn-square btn-ghost btn-xs" title="Edit" aria-label="Edit"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z"></path><path d="m14 6 4 4"></path></svg></summary><div class="dropdown-content z-20 mt-2 w-80 rounded-box border border-base-300 bg-base-100 p-4 text-left shadow-xl sm:w-96"><form class="grid gap-2" hx-put="/crud/FINANCE/accounts/{{$row.account_id}}" hx-target="#finance_accounts-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_accounts-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Account name</span><input class="input input-bordered" type="text" name="account_name" value="{{default "" $row.account_name}}" required></label>
+<label class="form-control"><span class="label-text mb-1">Account type</span><select class="select select-bordered" name="account_type" required><option value="bank" {{if eq "bank" $row.account_type}}selected{{end}}>Bank</option><option value="cash" {{if eq "cash" $row.account_type}}selected{{end}}>Cash</option><option value="savings" {{if eq "savings" $row.account_type}}selected{{end}}>Savings</option><option value="mobile_money" {{if eq "mobile_money" $row.account_type}}selected{{end}}>Mobile money</option><option value="investment" {{if eq "investment" $row.account_type}}selected{{end}}>Investment</option></select></label>
+<label class="form-control"><span class="label-text mb-1">Opening balance (CVE)</span><input class="input input-bordered" type="number" name="opening_balance" value="{{$row.opening_balance}}" min="0" step="1" required></label>
+<label class="form-control"><span class="label-text mb-1">Opening date</span><input class="input input-bordered" type="date" name="opening_date" value="{{if $row.opening_date}}{{date "2006-01-02" $row.opening_date}}{{end}}"></label>
+<label class="form-control"><span class="label-text mb-1">Institution</span><input class="input input-bordered" type="text" name="institution" value="{{default "" $row.institution}}"></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="active" required><option value="true" {{if eq $row.active true}}selected{{end}}>Active</option><option value="false" {{if eq $row.active false}}selected{{end}}>Inactive</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes">{{default "" $row.notes}}</textarea></label>
+<div class="flex justify-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div></form></div></details><button class="btn btn-square btn-ghost btn-xs text-error" title="Delete" aria-label="Delete" hx-delete="/crud/FINANCE/accounts/{{$row.account_id}}" hx-target="#finance_accounts-feedback" hx-confirm="Delete this record?" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_accounts-search').requestSubmit()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path></svg></button></td>
+<td class="whitespace-nowrap">{{if .opening_date}}{{date "06/01/02" .opening_date}}{{end}}</td>
+<td class="whitespace-nowrap">{{date "06/01/02 15:04" .created_at}}</td></tr>{{else}}<tr><td colspan="9" class="py-10 text-center text-base-content/50">No records found.</td></tr>{{end}}{{else}}<tr><td colspan="9" class="py-10 text-center text-error">Query did not return a row list.</td></tr>{{end}}
+</tbody></table></div><nav class="mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="Accounts pages"><span class="text-xs text-base-content/50">Showing {{if gt $total 0}}{{add $offset 1}}–{{min $total (add $offset $limit)}}{{else}}0{{end}} of {{$total}}</span><div class="join">{{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_accounts?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset=0" hx-target="#finance_accounts" hx-swap="outerHTML">«</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_accounts?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance_accounts" hx-swap="outerHTML">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>«</button><button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}<button class="join-item btn btn-sm btn-active" aria-current="page">{{$page}}</button>{{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_accounts?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance_accounts" hx-swap="outerHTML">›</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_accounts?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{$lastOffset}}" hx-target="#finance_accounts" hx-swap="outerHTML">»</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button><button class="join-item btn btn-sm btn-disabled" disabled>»</button>{{end}}</div></nav></div></div>
+</section>
+</div>

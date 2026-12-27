@@ -1078,6 +1078,42 @@ data:
         partial_template: FileContent(ui/personal-finance/parts/overview.html)
         active: true
         ui_id: ui_id()
+    - table: ui_partial
+      description: Personal Finance account management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_accounts, ui_partial_desc: Accounts list and CRUD, partial_template: FileContent(ui/personal-finance/parts/accounts.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance category management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_categories, ui_partial_desc: Income and expense categories list and CRUD, partial_template: FileContent(ui/personal-finance/parts/categories.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance income source management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_income_sources, ui_partial_desc: Income source list and CRUD, partial_template: FileContent(ui/personal-finance/parts/income_sources.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance budget management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_budgets, ui_partial_desc: Budget periods list and CRUD, partial_template: FileContent(ui/personal-finance/parts/budgets.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance budget allocation management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_budget_items, ui_partial_desc: Budget category allocations list and CRUD, partial_template: FileContent(ui/personal-finance/parts/budget_items.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance savings goal management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_savings_goals, ui_partial_desc: Savings goals list and CRUD, partial_template: FileContent(ui/personal-finance/parts/savings_goals.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance goal contribution management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_goal_contributions, ui_partial_desc: Goal contributions list and CRUD, partial_template: FileContent(ui/personal-finance/parts/goal_contributions.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance transaction split management partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_transaction_lines, ui_partial_desc: Transaction split lines list and CRUD, partial_template: FileContent(ui/personal-finance/parts/transaction_lines.html), active: true, ui_id: ui_id()}
+    - table: ui_partial
+      description: Personal Finance transaction void audit partial
+      cond: 'WHERE ui_id = :ui_id AND ui_partial = :ui_partial AND excluded = false'
+      data: {ui_partial: finance_transaction_voids, ui_partial_desc: Read-only transaction void audit, partial_template: FileContent(ui/personal-finance/parts/transaction_voids.html), active: true, ui_id: ui_id()}
 ```
 
-The Personal Finance templates attach `FINANCE` through authenticated `erpl_odata` DuckDB SQL blocks, following `ui/saas-v2/dashboard.html`. The home page is an HTMX shell: it loads `finance_overview` on page load, and the sidebar loads `finance_overview` or `finance_transactions` on click into `#main-content`. Overview query names are prefixed to keep results separate from the transaction partial. The transaction partial uses request `top`, `offset`, and `search` params; the legacy `ui_page_data` rows above remain inactive. Create, update, and delete use `/crud/FINANCE/transactions`. Apply the FINANCE model before this UI seed.
+The Personal Finance templates attach `FINANCE` through authenticated `erpl_odata` DuckDB SQL blocks, following `ui/saas-v2/dashboard.html`. The home page loads `finance_overview` on page load; the sidebar swaps each subject partial into `#main-content`. Each list accepts `top`, `offset`, and `search` and uses the existing `/crud/FINANCE/{table}` API for CRUD. Posted transactions remain immutable; transaction voids are shown as an audit list. Apply the FINANCE model before this UI seed.

@@ -1,0 +1,92 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql finance_budget_items_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total
+FROM finance.budget_items AS x LEFT JOIN finance.budgets AS b ON b.budget_id=x.budget_id LEFT JOIN finance.categories AS c ON c.category_id=x.category_id
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(b.budget_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(c.category_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}};
+```
+
+```sql finance_budget_items_rows
+{{- $limit := "25" -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}
+{{- $offset := "0" -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+
+SELECT x.*, b.budget_name AS budget_name, c.category_name AS category_name
+FROM finance.budget_items AS x LEFT JOIN finance.budgets AS b ON b.budget_id=x.budget_id LEFT JOIN finance.categories AS c ON c.category_id=x.category_id
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(b.budget_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(c.category_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}}
+
+ORDER BY x.created_at DESC, x.budget_item_id DESC
+LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+```sql finance_budget_items_budgets
+SELECT budget_id, budget_name FROM finance.budgets WHERE COALESCE(excluded,false)=false ORDER BY period_start DESC, budget_name;
+```
+
+```sql finance_budget_items_categories
+SELECT category_id, category_name FROM finance.categories WHERE category_type='expense' AND COALESCE(excluded,false)=false ORDER BY category_name;
+```
+
+<div id="finance_budget_items">
+<section class="space-y-5" aria-labelledby="finance_budget_items-heading">
+<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold uppercase tracking-wide text-primary">Personal Finance</p><h2 id="finance_budget_items-heading" class="mt-1 text-2xl font-bold">Budget allocations</h2><p class="mt-1 text-sm text-base-content/60">Assign planned amounts to categories within each budget.</p></div></div>
+<div id="finance_budget_items-feedback" aria-live="polite"></div>
+{{if not (kindIs "slice" .queries.finance_budget_items_rows)}}<div class="alert alert-error" role="alert">Budget allocations could not be loaded from FINANCE OData. {{.queries.finance_budget_items_rows}}</div>{{end}}
+<details class="collapse-arrow collapse border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">Add Budget allocation</summary><div class="collapse-content"><form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/budget_items" hx-target="#finance_budget_items-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budget_items-search').requestSubmit()">
+<label class="form-control"><span class="label-text mb-1">Budget</span><select class="select select-bordered" name="budget_id" required><option value="">Choose one</option>{{if kindIs "slice" .queries.finance_budget_items_budgets}}{{range .queries.finance_budget_items_budgets}}<option value="{{.budget_id}}">{{.budget_name}}</option>{{end}}{{end}}</select></label>
+<label class="form-control"><span class="label-text mb-1">Expense category</span><select class="select select-bordered" name="category_id" required><option value="">Choose one</option>{{if kindIs "slice" .queries.finance_budget_items_categories}}{{range .queries.finance_budget_items_categories}}<option value="{{.category_id}}">{{.category_name}}</option>{{end}}{{end}}</select></label>
+<label class="form-control"><span class="label-text mb-1">Planned amount (CVE)</span><input class="input input-bordered" type="number" name="planned_amount" value="0" min="0" step="1" required></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes"></textarea></label>
+<button class="btn btn-primary sm:col-span-2" type="submit">Save</button></form></div></details>
+{{- $limit := 25 -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}
+{{- $offset := 0 -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}
+{{- $search := default "" .PathParams.search -}}
+{{- $total := 0 -}}
+{{- if and (kindIs "slice" .queries.finance_budget_items_count) (gt (len .queries.finance_budget_items_count) 0) -}}{{- $total = (index (index .queries.finance_budget_items_count 0) "total") | int -}}{{- end -}}
+{{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}
+{{- $page := add (div $offset $limit) 1 -}}
+{{- $lastOffset := mul (sub $pages 1) $limit -}}
+<div class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body p-4 sm:p-6"><form id="finance_budget_items-search" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budget_items" hx-target="#finance_budget_items" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]"><label class="input input-bordered flex w-full items-center gap-2 sm:max-w-md"><input type="search" name="search" value="{{ $search }}" class="grow" placeholder="Search budget allocations" aria-label="Search Budget allocations"></label><div class="flex items-center gap-2"><label class="text-sm text-base-content/60" for="finance_budget_items-limit">Rows</label><select id="finance_budget_items-limit" class="select select-bordered select-sm" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><input type="hidden" name="offset" value="0"><button class="btn btn-primary btn-sm" type="submit">Search</button></div></form><div class="mt-2 flex justify-between gap-2 text-sm text-base-content/60"><span>{{ $total }} records</span><span>Page {{ $page }} of {{ $pages }}</span></div><div class="mt-2 overflow-x-auto rounded-box border border-base-300"><table class="table table-zebra table-sm sm:table-md"><thead><tr>
+<th>Budget</th>
+<th>Category</th>
+<th>Planned amount (CVE)</th>
+<th>Notes</th>
+<th class="text-right">Actions</th>
+<th>Created</th></tr></thead><tbody>
+{{if kindIs "slice" .queries.finance_budget_items_rows}}{{range .queries.finance_budget_items_rows}}{{$row := .}}<tr>
+<td>{{.budget_name}}</td>
+<td>{{.category_name}}</td>
+<td>{{.planned_amount}}</td>
+<td>{{default "" .notes}}</td>
+<td class="text-right whitespace-nowrap"><details class="dropdown dropdown-end"><summary class="btn btn-square btn-ghost btn-xs" title="Edit" aria-label="Edit"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z"></path><path d="m14 6 4 4"></path></svg></summary><div class="dropdown-content z-20 mt-2 w-80 rounded-box border border-base-300 bg-base-100 p-4 text-left shadow-xl sm:w-96"><form class="grid gap-2" hx-put="/crud/FINANCE/budget_items/{{$row.budget_item_id}}" hx-target="#finance_budget_items-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budget_items-search').requestSubmit()">
+<label class="form-control"><span class="label-text mb-1">Budget</span><select class="select select-bordered" name="budget_id" required><option value="">Choose one</option>{{if kindIs "slice" $.queries.finance_budget_items_budgets}}{{range $.queries.finance_budget_items_budgets}}<option value="{{.budget_id}}" {{if eq .budget_id $row.budget_id}}selected{{end}}>{{.budget_name}}</option>{{end}}{{end}}</select></label>
+<label class="form-control"><span class="label-text mb-1">Expense category</span><select class="select select-bordered" name="category_id" required><option value="">Choose one</option>{{if kindIs "slice" $.queries.finance_budget_items_categories}}{{range $.queries.finance_budget_items_categories}}<option value="{{.category_id}}" {{if eq .category_id $row.category_id}}selected{{end}}>{{.category_name}}</option>{{end}}{{end}}</select></label>
+<label class="form-control"><span class="label-text mb-1">Planned amount (CVE)</span><input class="input input-bordered" type="number" name="planned_amount" value="{{$row.planned_amount}}" min="0" step="1" required></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes">{{default "" $row.notes}}</textarea></label>
+<div class="flex justify-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div></form></div></details><button class="btn btn-square btn-ghost btn-xs text-error" title="Delete" aria-label="Delete" hx-delete="/crud/FINANCE/budget_items/{{$row.budget_item_id}}" hx-target="#finance_budget_items-feedback" hx-confirm="Delete this record?" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budget_items-search').requestSubmit()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path></svg></button></td>
+<td class="whitespace-nowrap">{{date "06/01/02 15:04" .created_at}}</td></tr>{{else}}<tr><td colspan="6" class="py-10 text-center text-base-content/50">No records found.</td></tr>{{end}}{{else}}<tr><td colspan="6" class="py-10 text-center text-error">Query did not return a row list.</td></tr>{{end}}
+</tbody></table></div><nav class="mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="Budget allocations pages"><span class="text-xs text-base-content/50">Showing {{if gt $total 0}}{{add $offset 1}}–{{min $total (add $offset $limit)}}{{else}}0{{end}} of {{$total}}</span><div class="join">{{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budget_items?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset=0" hx-target="#finance_budget_items" hx-swap="outerHTML">«</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budget_items?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance_budget_items" hx-swap="outerHTML">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>«</button><button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}<button class="join-item btn btn-sm btn-active" aria-current="page">{{$page}}</button>{{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budget_items?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance_budget_items" hx-swap="outerHTML">›</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budget_items?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{$lastOffset}}" hx-target="#finance_budget_items" hx-swap="outerHTML">»</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button><button class="join-item btn btn-sm btn-disabled" disabled>»</button>{{end}}</div></nav></div></div>
+</section>
+</div>

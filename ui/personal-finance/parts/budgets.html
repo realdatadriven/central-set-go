@@ -1,0 +1,88 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql finance_budgets_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total
+FROM finance.budgets AS x
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.budget_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.status,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}};
+```
+
+```sql finance_budgets_rows
+{{- $limit := "25" -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}
+{{- $offset := "0" -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+
+SELECT x.*
+FROM finance.budgets AS x
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.budget_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.status,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}}
+
+ORDER BY x.created_at DESC, x.budget_id DESC
+LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+<div id="finance_budgets">
+<section class="space-y-5" aria-labelledby="finance_budgets-heading">
+<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold uppercase tracking-wide text-primary">Personal Finance</p><h2 id="finance_budgets-heading" class="mt-1 text-2xl font-bold">Budgets</h2><p class="mt-1 text-sm text-base-content/60">Set a budget period and track its status.</p></div></div>
+<div id="finance_budgets-feedback" aria-live="polite"></div>
+{{if not (kindIs "slice" .queries.finance_budgets_rows)}}<div class="alert alert-error" role="alert">Budgets could not be loaded from FINANCE OData. {{.queries.finance_budgets_rows}}</div>{{end}}
+<details class="collapse-arrow collapse border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">Add Budget</summary><div class="collapse-content"><form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/budgets" hx-target="#finance_budgets-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budgets-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Budget name</span><input class="input input-bordered" type="text" name="budget_name" required></label>
+<label class="form-control"><span class="label-text mb-1">Period start</span><input class="input input-bordered" type="date" name="period_start" required></label>
+<label class="form-control"><span class="label-text mb-1">Period end</span><input class="input input-bordered" type="date" name="period_end" required></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="status" required><option value="planned" {{if eq "planned" "planned"}}selected{{end}}>Planned</option><option value="active" {{if eq "active" "planned"}}selected{{end}}>Active</option><option value="closed" {{if eq "closed" "planned"}}selected{{end}}>Closed</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes"></textarea></label>
+<button class="btn btn-primary sm:col-span-2" type="submit">Save</button></form></div></details>
+{{- $limit := 25 -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}
+{{- $offset := 0 -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}
+{{- $search := default "" .PathParams.search -}}
+{{- $total := 0 -}}
+{{- if and (kindIs "slice" .queries.finance_budgets_count) (gt (len .queries.finance_budgets_count) 0) -}}{{- $total = (index (index .queries.finance_budgets_count 0) "total") | int -}}{{- end -}}
+{{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}
+{{- $page := add (div $offset $limit) 1 -}}
+{{- $lastOffset := mul (sub $pages 1) $limit -}}
+<div class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body p-4 sm:p-6"><form id="finance_budgets-search" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budgets" hx-target="#finance_budgets" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]"><label class="input input-bordered flex w-full items-center gap-2 sm:max-w-md"><input type="search" name="search" value="{{ $search }}" class="grow" placeholder="Search budgets" aria-label="Search Budgets"></label><div class="flex items-center gap-2"><label class="text-sm text-base-content/60" for="finance_budgets-limit">Rows</label><select id="finance_budgets-limit" class="select select-bordered select-sm" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><input type="hidden" name="offset" value="0"><button class="btn btn-primary btn-sm" type="submit">Search</button></div></form><div class="mt-2 flex justify-between gap-2 text-sm text-base-content/60"><span>{{ $total }} records</span><span>Page {{ $page }} of {{ $pages }}</span></div><div class="mt-2 overflow-x-auto rounded-box border border-base-300"><table class="table table-zebra table-sm sm:table-md"><thead><tr>
+<th>Budget</th>
+<th>Status</th>
+<th>Notes</th>
+<th class="text-right">Actions</th>
+<th>Period start</th>
+<th>Period end</th>
+<th>Created</th></tr></thead><tbody>
+{{if kindIs "slice" .queries.finance_budgets_rows}}{{range .queries.finance_budgets_rows}}{{$row := .}}<tr>
+<td>{{.budget_name}}</td>
+<td>{{.status}}</td>
+<td>{{default "" .notes}}</td>
+<td class="text-right whitespace-nowrap"><details class="dropdown dropdown-end"><summary class="btn btn-square btn-ghost btn-xs" title="Edit" aria-label="Edit"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z"></path><path d="m14 6 4 4"></path></svg></summary><div class="dropdown-content z-20 mt-2 w-80 rounded-box border border-base-300 bg-base-100 p-4 text-left shadow-xl sm:w-96"><form class="grid gap-2" hx-put="/crud/FINANCE/budgets/{{$row.budget_id}}" hx-target="#finance_budgets-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budgets-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Budget name</span><input class="input input-bordered" type="text" name="budget_name" value="{{default "" $row.budget_name}}" required></label>
+<label class="form-control"><span class="label-text mb-1">Period start</span><input class="input input-bordered" type="date" name="period_start" value="{{date "2006-01-02" $row.period_start}}" required></label>
+<label class="form-control"><span class="label-text mb-1">Period end</span><input class="input input-bordered" type="date" name="period_end" value="{{date "2006-01-02" $row.period_end}}" required></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="status" required><option value="planned" {{if eq "planned" $row.status}}selected{{end}}>Planned</option><option value="active" {{if eq "active" $row.status}}selected{{end}}>Active</option><option value="closed" {{if eq "closed" $row.status}}selected{{end}}>Closed</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes">{{default "" $row.notes}}</textarea></label>
+<div class="flex justify-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div></form></div></details><button class="btn btn-square btn-ghost btn-xs text-error" title="Delete" aria-label="Delete" hx-delete="/crud/FINANCE/budgets/{{$row.budget_id}}" hx-target="#finance_budgets-feedback" hx-confirm="Delete this record?" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_budgets-search').requestSubmit()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path></svg></button></td>
+<td class="whitespace-nowrap">{{date "06/01/02" .period_start}}</td>
+<td class="whitespace-nowrap">{{date "06/01/02" .period_end}}</td>
+<td class="whitespace-nowrap">{{date "06/01/02 15:04" .created_at}}</td></tr>{{else}}<tr><td colspan="7" class="py-10 text-center text-base-content/50">No records found.</td></tr>{{end}}{{else}}<tr><td colspan="7" class="py-10 text-center text-error">Query did not return a row list.</td></tr>{{end}}
+</tbody></table></div><nav class="mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="Budgets pages"><span class="text-xs text-base-content/50">Showing {{if gt $total 0}}{{add $offset 1}}–{{min $total (add $offset $limit)}}{{else}}0{{end}} of {{$total}}</span><div class="join">{{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budgets?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset=0" hx-target="#finance_budgets" hx-swap="outerHTML">«</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budgets?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance_budgets" hx-swap="outerHTML">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>«</button><button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}<button class="join-item btn btn-sm btn-active" aria-current="page">{{$page}}</button>{{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budgets?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance_budgets" hx-swap="outerHTML">›</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_budgets?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{$lastOffset}}" hx-target="#finance_budgets" hx-swap="outerHTML">»</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button><button class="join-item btn btn-sm btn-disabled" disabled>»</button>{{end}}</div></nav></div></div>
+</section>
+</div>

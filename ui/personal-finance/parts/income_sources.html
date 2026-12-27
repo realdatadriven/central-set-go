@@ -1,0 +1,84 @@
+```sql
+INSTALL erpl_odata FROM community;
+LOAD erpl_odata;
+```
+
+```sql
+CREATE SECRET api_auth (
+  TYPE http_bearer,
+  TOKEN '{{.user.token}}',
+  SCOPE '{{.Host}}'
+);
+```
+
+```sql
+ATTACH IF NOT EXISTS '{{.Host}}/odata/FINANCE' AS finance (TYPE odata);
+```
+
+```sql finance_income_sources_count
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+SELECT COUNT(*) AS total
+FROM finance.income_sources AS x
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.source_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.source_type,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}};
+```
+
+```sql finance_income_sources_rows
+{{- $limit := "25" -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = toString .PathParams.top -}}{{- end -}}
+{{- $offset := "0" -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = toString .PathParams.offset -}}{{- end -}}
+{{- $search := replace "'" "''" (default "" .PathParams.search) -}}
+
+SELECT x.*
+FROM finance.income_sources AS x
+WHERE COALESCE(x.excluded,false)=false
+{{if ne $search ""}}AND (lower(COALESCE(x.source_name,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.source_type,'')) LIKE '%' || lower('{{ $search }}') || '%' OR lower(COALESCE(x.notes,'')) LIKE '%' || lower('{{ $search }}') || '%'){{end}}
+
+ORDER BY x.created_at DESC, x.income_source_id DESC
+LIMIT {{ $limit }} OFFSET {{ $offset }};
+```
+
+<div id="finance_income_sources">
+<section class="space-y-5" aria-labelledby="finance_income_sources-heading">
+<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold uppercase tracking-wide text-primary">Personal Finance</p><h2 id="finance_income_sources-heading" class="mt-1 text-2xl font-bold">Income sources</h2><p class="mt-1 text-sm text-base-content/60">Track where income comes from.</p></div></div>
+<div id="finance_income_sources-feedback" aria-live="polite"></div>
+{{if not (kindIs "slice" .queries.finance_income_sources_rows)}}<div class="alert alert-error" role="alert">Income sources could not be loaded from FINANCE OData. {{.queries.finance_income_sources_rows}}</div>{{end}}
+<details class="collapse-arrow collapse border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">Add Income source</summary><div class="collapse-content"><form class="grid gap-3 sm:grid-cols-2" hx-post="/crud/FINANCE/income_sources" hx-target="#finance_income_sources-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_income_sources-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Source name</span><input class="input input-bordered" type="text" name="source_name" required></label>
+<label class="form-control"><span class="label-text mb-1">Source type</span><select class="select select-bordered" name="source_type"><option value="salary" {{if eq "salary" "other"}}selected{{end}}>Salary</option><option value="subsidy" {{if eq "subsidy" "other"}}selected{{end}}>Government benefit</option><option value="business" {{if eq "business" "other"}}selected{{end}}>Business</option><option value="freelance" {{if eq "freelance" "other"}}selected{{end}}>Freelance</option><option value="rental" {{if eq "rental" "other"}}selected{{end}}>Rental</option><option value="investment" {{if eq "investment" "other"}}selected{{end}}>Investment</option><option value="pension" {{if eq "pension" "other"}}selected{{end}}>Pension</option><option value="other" {{if eq "other" "other"}}selected{{end}}>Other</option></select></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="active" required><option value="true" {{if eq "true" "true"}}selected{{end}}>Active</option><option value="false" {{if eq "false" "true"}}selected{{end}}>Inactive</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes"></textarea></label>
+<button class="btn btn-primary sm:col-span-2" type="submit">Save</button></form></div></details>
+{{- $limit := 25 -}}
+{{- if regexMatch "^([1-9]|[1-9][0-9]|100)$" (toString .PathParams.top) -}}{{- $limit = .PathParams.top | int -}}{{- end -}}
+{{- $offset := 0 -}}
+{{- if regexMatch "^[0-9]{1,9}$" (toString .PathParams.offset) -}}{{- $offset = .PathParams.offset | int -}}{{- end -}}
+{{- $search := default "" .PathParams.search -}}
+{{- $total := 0 -}}
+{{- if and (kindIs "slice" .queries.finance_income_sources_count) (gt (len .queries.finance_income_sources_count) 0) -}}{{- $total = (index (index .queries.finance_income_sources_count 0) "total") | int -}}{{- end -}}
+{{- $pages := 1 -}}{{- if gt $total 0 -}}{{- $pages = div (add $total (sub $limit 1)) $limit -}}{{- end -}}
+{{- $page := add (div $offset $limit) 1 -}}
+{{- $lastOffset := mul (sub $pages 1) $limit -}}
+<div class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body p-4 sm:p-6"><form id="finance_income_sources-search" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_income_sources" hx-target="#finance_income_sources" hx-swap="outerHTML" hx-trigger="submit, keyup changed delay:350ms from:input[name=search]"><label class="input input-bordered flex w-full items-center gap-2 sm:max-w-md"><input type="search" name="search" value="{{ $search }}" class="grow" placeholder="Search income sources" aria-label="Search Income sources"></label><div class="flex items-center gap-2"><label class="text-sm text-base-content/60" for="finance_income_sources-limit">Rows</label><select id="finance_income_sources-limit" class="select select-bordered select-sm" name="top" onchange="this.form.requestSubmit()">{{range (list 10 25 50 100)}}<option value="{{.}}" {{if eq . $limit}}selected{{end}}>{{.}}</option>{{end}}</select><input type="hidden" name="offset" value="0"><button class="btn btn-primary btn-sm" type="submit">Search</button></div></form><div class="mt-2 flex justify-between gap-2 text-sm text-base-content/60"><span>{{ $total }} records</span><span>Page {{ $page }} of {{ $pages }}</span></div><div class="mt-2 overflow-x-auto rounded-box border border-base-300"><table class="table table-zebra table-sm sm:table-md"><thead><tr>
+<th>Source</th>
+<th>Type</th>
+<th>Notes</th>
+<th>Status</th>
+<th class="text-right">Actions</th>
+<th>Created</th></tr></thead><tbody>
+{{if kindIs "slice" .queries.finance_income_sources_rows}}{{range .queries.finance_income_sources_rows}}{{$row := .}}<tr>
+<td>{{.source_name}}</td>
+<td>{{default "" .source_type}}</td>
+<td>{{default "" .notes}}</td>
+<td>{{if .active}}Active{{else}}Inactive{{end}}</td>
+<td class="text-right whitespace-nowrap"><details class="dropdown dropdown-end"><summary class="btn btn-square btn-ghost btn-xs" title="Edit" aria-label="Edit"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5L16 4Z"></path><path d="m14 6 4 4"></path></svg></summary><div class="dropdown-content z-20 mt-2 w-80 rounded-box border border-base-300 bg-base-100 p-4 text-left shadow-xl sm:w-96"><form class="grid gap-2" hx-put="/crud/FINANCE/income_sources/{{$row.income_source_id}}" hx-target="#finance_income_sources-feedback" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_income_sources-search').requestSubmit()">
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Source name</span><input class="input input-bordered" type="text" name="source_name" value="{{default "" $row.source_name}}" required></label>
+<label class="form-control"><span class="label-text mb-1">Source type</span><select class="select select-bordered" name="source_type"><option value="salary" {{if eq "salary" $row.source_type}}selected{{end}}>Salary</option><option value="subsidy" {{if eq "subsidy" $row.source_type}}selected{{end}}>Government benefit</option><option value="business" {{if eq "business" $row.source_type}}selected{{end}}>Business</option><option value="freelance" {{if eq "freelance" $row.source_type}}selected{{end}}>Freelance</option><option value="rental" {{if eq "rental" $row.source_type}}selected{{end}}>Rental</option><option value="investment" {{if eq "investment" $row.source_type}}selected{{end}}>Investment</option><option value="pension" {{if eq "pension" $row.source_type}}selected{{end}}>Pension</option><option value="other" {{if eq "other" $row.source_type}}selected{{end}}>Other</option></select></label>
+<label class="form-control"><span class="label-text mb-1">Status</span><select class="select select-bordered" name="active" required><option value="true" {{if eq $row.active true}}selected{{end}}>Active</option><option value="false" {{if eq $row.active false}}selected{{end}}>Inactive</option></select></label>
+<label class="form-control sm:col-span-2"><span class="label-text mb-1">Notes</span><textarea class="textarea textarea-bordered" name="notes">{{default "" $row.notes}}</textarea></label>
+<div class="flex justify-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div></form></div></details><button class="btn btn-square btn-ghost btn-xs text-error" title="Delete" aria-label="Delete" hx-delete="/crud/FINANCE/income_sources/{{$row.income_source_id}}" hx-target="#finance_income_sources-feedback" hx-confirm="Delete this record?" hx-on:htmx:after:request="if(ctx.response.status < 400) document.getElementById('finance_income_sources-search').requestSubmit()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path></svg></button></td>
+<td class="whitespace-nowrap">{{date "06/01/02 15:04" .created_at}}</td></tr>{{else}}<tr><td colspan="6" class="py-10 text-center text-base-content/50">No records found.</td></tr>{{end}}{{else}}<tr><td colspan="6" class="py-10 text-center text-error">Query did not return a row list.</td></tr>{{end}}
+</tbody></table></div><nav class="mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="Income sources pages"><span class="text-xs text-base-content/50">Showing {{if gt $total 0}}{{add $offset 1}}–{{min $total (add $offset $limit)}}{{else}}0{{end}} of {{$total}}</span><div class="join">{{if gt $page 1}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_income_sources?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset=0" hx-target="#finance_income_sources" hx-swap="outerHTML">«</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_income_sources?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{max 0 (sub $offset $limit)}}" hx-target="#finance_income_sources" hx-swap="outerHTML">‹</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>«</button><button class="join-item btn btn-sm btn-disabled" disabled>‹</button>{{end}}<button class="join-item btn btn-sm btn-active" aria-current="page">{{$page}}</button>{{if lt $page $pages}}<button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_income_sources?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{add $offset $limit}}" hx-target="#finance_income_sources" hx-swap="outerHTML">›</button><button class="join-item btn btn-sm" hx-get="/ui/{{.UI.ui_slug}}/partial/finance_income_sources?search={{urlquery $search}}&amp;top={{$limit}}&amp;offset={{$lastOffset}}" hx-target="#finance_income_sources" hx-swap="outerHTML">»</button>{{else}}<button class="join-item btn btn-sm btn-disabled" disabled>›</button><button class="join-item btn btn-sm btn-disabled" disabled>»</button>{{end}}</div></nav></div></div>
+</section>
+</div>

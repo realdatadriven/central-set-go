@@ -174,7 +174,7 @@ func (app *application) crud_api(w http.ResponseWriter, r *http.Request) Dict {
 		user = userFromSess
 	}
 	//}
-	fmt.Println("USER:", user)
+	//fmt.Println("USER:", user)
 	sql := `select * from app where (lower(app) = ? or lower(db) = ?) and excluded = false`
 	_app, err := app.AdminGetRowByFilter(sql, []any{strings.ToLower(db), strings.ToLower(db)})
 	if err != nil {
