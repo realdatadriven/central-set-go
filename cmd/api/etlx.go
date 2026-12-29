@@ -28,7 +28,7 @@ func DeepCompare(input, config map[string]any, path string) (bool, string) {
 		"temp":           true,
 	}
 	// Check all keys in input against config
-	OuterLoop:
+OuterLoop:
 	for key, inputVal := range input {
 		if ignoreKeys[key] {
 			continue
