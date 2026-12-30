@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,6 +64,10 @@ func GeneratePassword(length int) (string, error) {
 		"0123456789",
 		"!@#$%^&*()-_=+[]{}",
 	}
+	passwordChars := "abcdefghijklmnopqrstuvwxyz" +
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+		"0123456789" +
+		"!@#$%^&*()-_=+[]{}"
 	all := passwordChars
 	password := make([]byte, length)
 	// Guarantee all character categories.
@@ -546,8 +551,6 @@ func (app *application) RunDeploy(params Dict) Dict {
 	secret2, _ := GenerateSecret()
 	secret3, _ := GenerateSecret()
 	secret1, _ := GenerateSecret()
-	secret2, _ := GenerateSecret()
-	secret3, _ := GenerateSecret()
 	pass1, _ := GeneratePassword(13)
 	pass2, _ := GeneratePassword(13)
 	pass3, _ := GeneratePassword(13)
