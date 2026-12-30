@@ -43,6 +43,56 @@ func GenerateSecret() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+func GenerateAccessKey() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// GeneratePassword generates a strong password.
+// Guarantees at least one lowercase, uppercase, digit and symbol.
+func GeneratePassword(length int) (string, error) {
+	if length < 4 {
+		length = 16
+	}
+	required := []string{
+		"abcdefghijklmnopqrstuvwxyz",
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"0123456789",
+		"!@#$%^&*()-_=+[]{}",
+	}
+	all := passwordChars
+	password := make([]byte, length)
+	// Guarantee all character categories.
+	for i, charset := range required {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
+		if err != nil {
+			return "", err
+		}
+		password[i] = charset[n.Int64()]
+	}
+	// Fill remaining positions.
+	for i := len(required); i < length; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(all))))
+		if err != nil {
+			return "", err
+		}
+		password[i] = all[n.Int64()]
+	}
+	// Cryptographically secure shuffle.
+	for i := len(password) - 1; i > 0; i-- {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
+		if err != nil {
+			return "", err
+		}
+		j := int(n.Int64())
+		password[i], password[j] = password[j], password[i]
+	}
+	return string(password), nil
+}
+
 type TerraformRun struct {
 	Config string
 	State  json.RawMessage // store as JSON in DB
@@ -490,13 +540,27 @@ func (app *application) RunDeploy(params Dict) Dict {
 			"msg":     msg,
 		}
 	}
+	access_key1, _ := GenerateAccessKey()
+	access_key2, _ := GenerateAccessKey()
+	access_key3, _ := GenerateAccessKey()
+	secret2, _ := GenerateSecret()
+	secret3, _ := GenerateSecret()
 	secret1, _ := GenerateSecret()
 	secret2, _ := GenerateSecret()
 	secret3, _ := GenerateSecret()
+	pass1, _ := GeneratePassword(13)
+	pass2, _ := GeneratePassword(13)
+	pass3, _ := GeneratePassword(13)
 	_tmpl_data := map[string]any{
+		"access_key":      access_key1,
+		"access_key2":     access_key2,
+		"access_key3":     access_key3,
 		"secret_key":      secret1,
 		"secret_key2":     secret2,
 		"secret_key3":     secret3,
+		"password":        pass1,
+		"password2":       pass2,
+		"password3":       pass3,
 		"tenant_id":       tenantID,
 		"subscription_id": subscriptionID,
 		"subdomain":       app.GetSubdomain(plan, tenant, _data),
