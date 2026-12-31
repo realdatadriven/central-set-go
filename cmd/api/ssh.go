@@ -320,7 +320,7 @@ func AddKnownHost(host string, port int, knownHosts string) error {
 		"-H",
 		"-p",
 		fmt.Sprint(port),
-		host,
+		os.ExpandEnv(host),
 	)
 	var out bytes.Buffer
 	cmd.Stdout = &out
