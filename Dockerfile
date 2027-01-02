@@ -1,7 +1,7 @@
 # ============================================
 # 🛠️ Stage 1: Build central-set-go from Source
 # ============================================
-FROM golang:1.26 as builder
+FROM golang:1.27 as builder
 
 # Set working directory inside the container
 WORKDIR /app

@@ -44,12 +44,28 @@ func GenerateSecret() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-func GenerateAccessKey() (string, error) {
-	b := make([]byte, 32)
+/*func GenerateAccessKey() (string, error) {
+	b := make([]byte, 16) // 128 bits
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
-	return hex.EncodeToString(b), nil
+	return hex.EncodeToString(b), nil // 32 characters
+}*/
+
+func GenerateAccessKey() (string, error) {
+	const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	// Generate first character (always a letter).
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(len(letters))))
+	if err != nil {
+		return "", err
+	}
+	first := string(letters[n.Int64()])
+	// Generate remaining 31 characters.
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return first + hex.EncodeToString(b)[:31], nil
 }
 
 // GeneratePassword generates a strong password.
